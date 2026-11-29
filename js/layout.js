@@ -58,6 +58,13 @@ const NAVBAR_TEMPLATE = `
         <a href="plan_dashboard.html" class="btn-secondary text-nowrap" id="nav-plan-link" data-page="plan" style="display: none;">
             <i class="bi bi-activity me-2"></i> Mi Plan
         </a>
+        <a href="ai_chat.html" class="btn-secondary text-nowrap" id="nav-ai-link" data-page="ai_chat" style="display: none;" data-tooltip="Asistente AI">
+            <i class="bi bi-robot me-2" style="color: #68d391;"></i> Agro IA
+        </a>
+        <a href="drones.html" class="btn-secondary text-nowrap" id="nav-drones-link" data-page="drones" style="display: none;" data-tooltip="AgroDrones (Esmeralda)">
+            <i class="bi bi-airplane-engines me-2" style="color: #10b981;"></i> AgroDrones
+            <span class="badge bg-success bg-opacity-25 text-success ms-auto rounded-pill" style="font-size: 9px;">PROX.</span>
+        </a>
         <a href="admin_panel.html" class="btn-secondary admin-panel-btn" data-page="admin_panel" id="nav-admin-link" style="display: none;">
             <i class="bi bi-speedometer2 me-2"></i> Administración
         </a>
@@ -115,13 +122,14 @@ async function renderNavbar(activePage) {
     // Enforce Plan requirement globally (except for admins who need access to management pages regardless of plan)
     if (user && !['global_owner', 'ministry_admin', 'org_admin'].includes(user.role)) {
         const checkPlanGlobally = async () => {
-            const userPlan = user.plan && user.plan !== 'none' ? user.plan : null;
-            if (userPlan) return; // Has plan
+            const activePlan = (window.DB && window.DB.getEffectiveUserPlan)
+                ? await window.DB.getEffectiveUserPlan(user)
+                : ((user.plan && user.plan !== 'none' && user.plan !== 'gratis') ? user.plan : 'none');
+            if (activePlan && activePlan !== 'none' && activePlan !== 'gratis') return; // Has active plan or trial
 
             // If no plan, check if they are on a protected page that REQUIRES a plan
-            const planExemptPages = ['dashboard.html', 'services.html', 'index.html', 'about.html', 'contact.html', 'manual_usuario.html', 'privacy.html', 'terms.html', 'admin_panel.html', 'plan_dashboard.html', 'admin_user_detail.html'];
+            const planExemptPages = ['dashboard.html', 'services.html', 'index.html', 'about.html', 'contact.html', 'manual_usuario.html', 'privacy.html', 'terms.html', 'data-deletion.html', 'admin_panel.html', 'plan_dashboard.html', 'admin_user_detail.html'];
             if (!planExemptPages.includes(fileName)) {
-                // If country has Esmeralda, they will get it auto in dashboard, but if they go directly to crop_create, block them and send to dashboard
                 window.location.replace('dashboard.html');
             }
         };
@@ -186,6 +194,7 @@ async function renderNavbar(activePage) {
     const agroredLink = container.querySelector('[data-page="agrored"]');
     const planLink = container.querySelector('#nav-plan-link');
     const aiLink = container.querySelector('#nav-ai-link') || container.querySelector('[data-page="ai_chat"]');
+    const dronesLink = container.querySelector('#nav-drones-link') || container.querySelector('[data-page="drones"]');
     const navCountryPerf = container.querySelector('#nav-country-perf');
     const navGlobalPerf = container.querySelector('#nav-global-perf');
     
@@ -193,6 +202,7 @@ async function renderNavbar(activePage) {
     if (adminLink) adminLink.style.display = 'none';
     if (planLink) planLink.style.display = 'none';
     if (aiLink) aiLink.style.display = 'none';
+    if (dronesLink) dronesLink.style.display = 'none';
     if (agroredLink) agroredLink.style.display = 'none';
     if (navCountryPerf) navCountryPerf.style.display = 'none';
     if (navGlobalPerf) navGlobalPerf.style.display = 'none';
@@ -202,18 +212,19 @@ async function renderNavbar(activePage) {
     const navPlanBadge = container.querySelector('#nav-plan-badge');
     if (navPlanBadge) {
         if (user && user.role !== 'global_owner') {
-            const countries = await window.DB.getCountries();
-            const country = countries.find(c => String(c.id) === String(user.country_id));
-            const plan = (country ? (country.plan || 'none') : 'none').toUpperCase();
-            const userPlanText = (user.plan && user.plan !== 'none') ? user.plan.toUpperCase() : plan;
+            const effectivePlan = (window.DB && window.DB.getEffectiveUserPlan)
+                ? await window.DB.getEffectiveUserPlan(user)
+                : (user.plan || 'none');
+            const userPlanText = String(effectivePlan || 'none').toUpperCase();
             
-            navPlanBadge.textContent = userPlanText === 'NONE' ? 'SIN PLAN' : userPlanText;
+            navPlanBadge.textContent = userPlanText === 'NONE' || userPlanText === 'GRATIS' ? 'SIN PLAN' : (userPlanText === 'TRIAL' ? 'PRUEBA 7D' : userPlanText);
             navPlanBadge.style.display = 'inline-block';
             
             if (userPlanText === 'ESMERALDA') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-success text-white fw-bold';
             else if (userPlanText === 'DIAMANTE') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-primary text-white fw-bold';
+            else if (userPlanText === 'TRIAL') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-info text-dark fw-bold';
             else if (userPlanText === 'BRONCE' || userPlanText === 'BRONZE') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-warning text-dark fw-bold';
-            else if (userPlanText === 'NONE') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-danger text-white fw-bold';
+            else if (userPlanText === 'NONE' || userPlanText === 'GRATIS') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-danger text-white fw-bold';
             else navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-secondary text-white fw-bold';
         } else {
             navPlanBadge.style.display = 'none';
@@ -247,24 +258,27 @@ async function renderNavbar(activePage) {
             planLink.style.setProperty('display', canViewPlan ? 'flex' : 'none', 'important');
         }
 
-        // Feature Gating base en Plan
-        let currentPlan = 'none';
-        try {
-            const countries = await window.DB.getCountries();
-            const country = countries.find(c => String(c.id) === String(user.country_id));
-            currentPlan = country ? (country.plan || 'none').toLowerCase() : 'none';
-        } catch(e) { }
+        // Feature Gating base en Plan (utiliza helper unificado con soporte para Prueba Gratis)
+        const currentPlan = (window.DB && window.DB.getEffectiveUserPlan)
+            ? await window.DB.getEffectiveUserPlan(user)
+            : ((user.plan && user.plan !== 'none') ? String(user.plan).toLowerCase() : 'none');
 
-        // AgroRed Visibility (Platinium, Diamante, Esmeralda)
+        // AgroRed Visibility (Prueba Gratis 7D, Platinium, Diamante, Esmeralda)
         if (agroredLink) {
-            const hasAgroRedPlan = ['platinium', 'diamante', 'esmeralda'].includes(currentPlan);
+            const hasAgroRedPlan = ['trial', 'platinium', 'diamante', 'esmeralda'].includes(currentPlan);
             agroredLink.style.setProperty('display', (user.role === 'global_owner' || hasAgroRedPlan) ? 'flex' : 'none', 'important');
         }
 
-        // AI Chat Visibility (Diamante, Esmeralda)
+        // AI Chat Visibility (Prueba Gratis 7D, Diamante, Esmeralda)
         if (aiLink) {
-            const hasAiPlan = ['diamante', 'esmeralda'].includes(currentPlan);
+            const hasAiPlan = ['trial', 'diamante', 'esmeralda'].includes(currentPlan);
             aiLink.style.setProperty('display', (user.role === 'global_owner' || hasAiPlan) ? 'flex' : 'none', 'important');
+        }
+
+        // AgroDrones Visibility (Exclusivo Plan Esmeralda)
+        if (dronesLink) {
+            const hasEsmeraldaPlan = currentPlan === 'esmeralda';
+            dronesLink.style.setProperty('display', (user.role === 'global_owner' || hasEsmeraldaPlan) ? 'flex' : 'none', 'important');
         }
     } else {
         // Hide protected items for guests
@@ -272,6 +286,7 @@ async function renderNavbar(activePage) {
         if (adminLink) adminLink.style.display = 'none';
         if (planLink) planLink.style.display = 'none';
         if (aiLink) aiLink.style.display = 'none';
+        if (dronesLink) dronesLink.style.display = 'none';
         if (agroredLink) agroredLink.style.display = 'none';
     }
 
@@ -572,11 +587,16 @@ window.initLayout = async function(activePage = null) {
                 e.preventDefault();
                 const target = this.href;
                 document.body.classList.add('page-exiting');
-                setTimeout(() => window.location.href = target, 350);
+                setTimeout(() => window.location.href = target, 240);
             });
         }
     });
 };
+
+// Restaurar visibilidad si el usuario regresa con el botón Atrás del navegador (bfcache)
+window.addEventListener('pageshow', () => {
+    document.body.classList.remove('page-exiting');
+});
 
 window.confirmActionModal = async function(title, text, confirmText = 'Sí, continuar', cancelText = 'Cancelar') {
     if (typeof Swal !== 'undefined') {

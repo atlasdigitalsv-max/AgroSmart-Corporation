@@ -4,8 +4,10 @@ window.CONFIG = {
     OPENAI_API_KEY: '',
     OPENROUTER_API_KEY: '',
     
-    // ElevenLabs Hyper-Realistic Voice (Jarvis & Emergency Alerts)
-    ELEVENLABS_API_KEY: '0d4e5c21e80a5462701eded857ec524525427a5a34466c2264ff26e29163ae07',
+    // ElevenLabs Hyper-Realistic Voice (Jarvis & Emergency Alerts) - Actualmente en Mantenimiento
+    ELEVENLABS_MAINTENANCE: true,
+    ELEVENLABS_MAINTENANCE_MSG: 'En mantenimiento hasta nuevo aviso',
+    ELEVENLABS_API_KEY: '',
     ELEVENLABS_VOICE_ID: 'pNInz6obpgDQGcFmaJgB', // Adam (Voz Masculina Autoritaria y Clara en Español)
     
     // EmailJS Keys (Necesario para el OTP Real)
@@ -39,10 +41,13 @@ window.CONFIG = {
 };
 const CONFIG = window.CONFIG;
 
-// Preseleccionar automáticamente la IA Madre (GPT-4o) y ElevenLabs en todo el sistema sin entrar a configuración
+// Preseleccionar automáticamente la IA Madre y motor vocal disponible sin entrar a configuración
 if (localStorage.getItem('ia_madre_openai_ready') !== 'true') {
     localStorage.setItem('ia_madre_openai_ready', 'true');
-    localStorage.setItem('agrosmart_ai_model', 'gpt-4o');
-    localStorage.setItem('jarvis_model', 'gpt-4o');
+    localStorage.setItem('agrosmart_ai_model', 'openrouter/free');
+    localStorage.setItem('jarvis_model', 'openrouter/free');
 }
-localStorage.setItem('elevenlabs_api_key', '0d4e5c21e80a5462701eded857ec524525427a5a34466c2264ff26e29163ae07');
+if (window.CONFIG.ELEVENLABS_MAINTENANCE) {
+    localStorage.setItem('jarvis_voice_engine', 'browser');
+    localStorage.removeItem('elevenlabs_api_key');
+}

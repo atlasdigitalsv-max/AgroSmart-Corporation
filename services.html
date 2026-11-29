@@ -74,49 +74,205 @@
             <div class="tab-content" id="plan-tab-content">
                 <!-- Planes Individuales -->
                 <div class="tab-pane fade show active" id="individual-plans" role="tabpanel">
+                    <!-- Banner Prueba Gratis 7 Días -->
+                    <div id="free-trial-banner" class="card border-0 shadow-sm rounded-4 mb-5 overflow-hidden position-relative" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(14, 165, 233, 0.10) 100%); border: 1px solid rgba(16, 185, 129, 0.25) !important;">
+                        <div class="card-body p-4 p-md-5 d-flex flex-column flex-lg-row align-items-center justify-content-between gap-4">
+                            <div class="text-center text-lg-start">
+                                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white text-success fw-bold small shadow-sm mb-2">
+                                    <i class="bi bi-stars text-warning"></i> PRUEBA GRATUITA • 7 DÍAS ($0)
+                                </div>
+                                <h3 class="fw-bold text-dark mb-2">Comienza con 7 Días Gratis Sin Compromiso</h3>
+                                <p class="text-muted mb-0" style="max-width: 680px;">
+                                    Activa tu prueba individual al instante sin transferencia bancaria: registra hasta <strong>3 parcelas</strong>, explora el mapa satelital 3D, recibe alertas locales, accede a <strong>AgroRed</strong> y consulta a <strong>Agro IA</strong> durante 7 días completos.
+                                </p>
+                            </div>
+                            <div class="text-center flex-shrink-0">
+                                <button id="btn-activate-free-trial" class="btn btn-agro-primary px-4 py-3 rounded-pill fw-bold shadow-sm" onclick="activateFreeTrial()">
+                                    <i class="bi bi-lightning-charge-fill me-2"></i>Activar Prueba Gratis (7 Días)
+                                </button>
+                                <div id="free-trial-status-note" class="small text-muted mt-2">1 prueba gratuita por cuenta</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Precios Individuales (Tarjetas) -->
                     <div class="row g-4 mb-5 justify-content-center">
-                        
-                        <!-- Plan Pro -->
-                        <div class="col-lg-5 col-md-6">
-                            <div class="card border-0 shadow h-100 rounded-4 position-relative transition-all hover-shadow" style="border-top: 5px solid var(--primary-color) !important; transform: scale(1.03); z-index: 10;">
-                                <div class="position-absolute top-0 start-50 translate-middle badge rounded-pill bg-success px-3 py-2 shadow-sm text-uppercase" style="font-size: 10px; letter-spacing: 1px;">Recomendado</div>
-                                <div class="card-body p-4 text-center d-flex flex-column mt-2">
-                                    <div class="icon-box-v2 bg-success text-white shadow-sm mb-3 mx-auto" style="width: 60px; height: 60px; font-size: 26px;">
-                                        <i class="bi bi-star-fill"></i>
+                        <!-- Bronce Individual -->
+                        <div class="col-lg-3 col-md-6">
+                            <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow">
+                                <div class="card-body p-4 text-center d-flex flex-column">
+                                    <div class="icon-box-v2 bg-light text-secondary shadow-sm mb-3 mx-auto" style="width: 50px; height: 50px; font-size: 20px;">
+                                        <i class="bi bi-award"></i>
                                     </div>
-                                    <h4 class="fw-bold text-success mb-1">Pro Individual</h4>
-                                    <div class="mb-4 text-success">
-                                        <span class="fs-1 fw-900">$15</span><span class="fw-bold opacity-75">/mes</span>
+                                    <h4 class="fw-bold text-dark mb-1">Bronce</h4>
+                                    <div class="mb-3">
+                                        <span class="fs-1 fw-900 text-dark">$9</span><span class="text-muted fw-bold">/mes</span>
                                     </div>
-                                    <ul class="list-unstyled text-start small mb-4 mt-2">
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Cultivos Ilimitados</li>
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Agro IA Básico</li>
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Red Social (AgroRed)</li>
+                                    <ul class="list-unstyled text-start small text-muted mb-4">
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 5 parcelas activas</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Mapa satelital 3D y clima</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Calendario lunar y abonado</li>
                                     </ul>
-                                    <button class="btn btn-agro-primary w-100 py-3 rounded-pill fw-bold mt-auto shadow" onclick="initiateBankTransferPurchase('Pro Individual', 15, 'individual')">Comprar Ahora</button>
+                                    <button class="btn btn-agro-outline w-100 py-3 rounded-pill fw-bold mt-auto" onclick="initiateBankTransferPurchase('Bronce (Individual)', 9, 'individual')">Comprar Plan (Transferencia)</button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Plan Avanzado -->
-                        <div class="col-lg-5 col-md-6">
-                            <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow bg-dark text-white" style="border-top: 5px solid #20c997 !important;">
+                        <!-- Platinium Individual -->
+                        <div class="col-lg-3 col-md-6">
+                            <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow" style="border-top: 5px solid #6c757d !important;">
                                 <div class="card-body p-4 text-center d-flex flex-column">
-                                    <div class="icon-box-v2 bg-white text-dark shadow-sm mb-3 mx-auto" style="width: 50px; height: 50px; font-size: 20px;">
-                                        <i class="bi bi-lightning-charge-fill"></i>
+                                    <div class="icon-box-v2 text-white shadow-sm mb-3 mx-auto" style="width: 50px; height: 50px; font-size: 20px; background: linear-gradient(135deg, #a8aaad 0%, #6c757d 100%);">
+                                        <i class="bi bi-gem"></i>
                                     </div>
-                                    <h4 class="fw-bold text-white mb-1">Avanzado Individual</h4>
-                                    <div class="mb-4 text-white">
-                                        <span class="fs-1 fw-900">$30</span><span class="text-white-50 fw-bold">/mes</span>
+                                    <h4 class="fw-bold text-dark mb-1">Platinium</h4>
+                                    <div class="mb-3">
+                                        <span class="fs-1 fw-900 text-dark">$19</span><span class="text-muted fw-bold">/mes</span>
                                     </div>
-                                    <ul class="list-unstyled text-start small mb-4 mt-2 text-white-50">
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Todo del Plan Pro</li>
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Soporte Prioritario</li>
-                                        <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>Acceso Jarvis Completo</li>
+                                    <ul class="list-unstyled text-start small text-muted mb-4">
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 15 parcelas activas</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Alertas satelitales locales</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Acceso completo a AgroRed</li>
                                     </ul>
-                                    <button class="btn w-100 py-3 rounded-pill fw-bold mt-auto text-dark shadow-sm" onclick="initiateBankTransferPurchase('Avanzado Individual', 30, 'individual')" style="background: #20c997;">Comprar Ahora</button>
+                                    <button class="btn btn-secondary w-100 py-3 rounded-pill fw-bold mt-auto text-white shadow-sm" onclick="initiateBankTransferPurchase('Platinium (Individual)', 19, 'individual')" style="background: #6c757d; border: none;">Comprar Plan (Transferencia)</button>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- Diamante Individual -->
+                        <div class="col-lg-3 col-md-6">
+                            <div class="card border-0 shadow h-100 rounded-4 position-relative transition-all hover-shadow" style="border-top: 5px solid var(--primary-color) !important; transform: scale(1.03); z-index: 10;">
+                                <div class="position-absolute top-0 start-50 translate-middle badge rounded-pill bg-success px-3 py-2 shadow-sm text-uppercase" style="font-size: 10px; letter-spacing: 1px;">Mejor Valor</div>
+                                <div class="card-body p-4 text-center d-flex flex-column mt-2">
+                                    <div class="icon-box-v2 bg-success text-white shadow-sm mb-3 mx-auto" style="width: 60px; height: 60px; font-size: 26px;">
+                                        <i class="bi bi-diamond-fill"></i>
+                                    </div>
+                                    <h4 class="fw-bold text-success mb-1">Diamante</h4>
+                                    <div class="mb-3 text-success">
+                                        <span class="fs-1 fw-900">$35</span><span class="fw-bold opacity-75">/mes</span>
+                                    </div>
+                                    <ul class="list-unstyled text-start small text-muted mb-4">
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 40 parcelas activas</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Agro IA (Chat y Diagnóstico)</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Soporte por videollamada</li>
+                                    </ul>
+                                    <button class="btn btn-agro-primary w-100 py-3 rounded-pill fw-bold mt-auto shadow" onclick="initiateBankTransferPurchase('Diamante (Individual)', 35, 'individual')">Comprar Plan (Transferencia)</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Esmeralda Individual -->
+                        <div class="col-lg-3 col-md-6">
+                            <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow bg-dark text-white position-relative" style="border-top: 5px solid #20c997 !important;">
+                                <div class="position-absolute top-0 start-50 translate-middle badge rounded-pill px-3 py-2 shadow-sm text-uppercase text-dark fw-bold" style="background: #20c997; font-size: 10px; letter-spacing: 1px;">Máxima Gama</div>
+                                <div class="card-body p-4 text-center d-flex flex-column mt-2">
+                                    <div class="icon-box-v2 bg-white text-dark shadow-sm mb-3 mx-auto" style="width: 50px; height: 50px; font-size: 20px;">
+                                        <i class="bi bi-globe-americas"></i>
+                                    </div>
+                                    <h4 class="fw-bold text-white mb-1">Esmeralda</h4>
+                                    <div class="mb-3 text-white">
+                                        <span class="fs-1 fw-900">$59</span><span class="text-white-50 fw-bold">/mes</span>
+                                    </div>
+                                    <ul class="list-unstyled text-start small text-white-50 mb-4">
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Parcelas y cultivos ilimitados ∞</li>
+                                        <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Asistente de Voz Jarvis AI</li>
+                                        <li class="mb-2"><i class="bi bi-airplane-engines text-info me-2"></i><strong class="text-white">AgroDrones</strong> <span class="badge bg-warning text-dark ms-1" style="font-size: 9px;">Próximamente</span></li>
+                                    </ul>
+                                    <button class="btn w-100 py-3 rounded-pill fw-bold mt-auto text-dark shadow-sm" onclick="initiateBankTransferPurchase('Esmeralda (Individual)', 59, 'individual')" style="background: #20c997;">Comprar Plan (Transferencia)</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabla Comparativa Individual -->
+                    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+                        <div class="table-responsive">
+                            <table class="table table-borderless table-hover align-middle text-center mb-0" style="min-width: 900px;">
+                                <thead class="bg-light border-bottom text-muted small text-uppercase" style="letter-spacing: 1px;">
+                                    <tr>
+                                        <th class="text-start py-4 ps-4 w-25">Características</th>
+                                        <th class="py-4 bg-info bg-opacity-10 text-info fw-bold">Prueba Gratis<br><span class="fw-normal text-muted" style="font-size: 11px;">$0 / 7 días</span></th>
+                                        <th class="py-4 fw-bold">Bronce<br><span class="fw-normal text-muted" style="font-size: 11px;">$9 / mes</span></th>
+                                        <th class="py-4 fw-bold">Platinium<br><span class="fw-normal text-muted" style="font-size: 11px;">$19 / mes</span></th>
+                                        <th class="py-4 bg-success bg-opacity-10 text-success fw-bold">Diamante<br><span class="fw-normal text-success" style="font-size: 11px;">$35 / mes</span></th>
+                                        <th class="py-4 bg-dark text-white fw-bold">Esmeralda<br><span class="fw-normal text-white-50" style="font-size: 11px;">$59 / mes</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="fs-6">
+                                    <tr>
+                                        <td class="text-start py-3 ps-4 text-muted fw-500"><i class="bi bi-grid-3x3-gap-fill me-2 text-secondary"></i>Límite de Parcelas / Cultivos</td>
+                                        <td class="py-3 bg-info bg-opacity-10 fw-bold">3 parcelas</td>
+                                        <td class="py-3 fw-bold">5 parcelas</td>
+                                        <td class="py-3 fw-bold">15 parcelas</td>
+                                        <td class="py-3 bg-success bg-opacity-10 fw-bold">40 parcelas</td>
+                                        <td class="py-3 bg-dark text-white fw-bold">Ilimitado</td>
+                                    </tr>
+                                    <tr class="border-top border-light">
+                                        <td class="text-start py-3 ps-4 text-muted fw-500"><i class="bi bi-calendar2-check-fill me-2 text-secondary"></i>Calendario Lunar & Plan de Abonado</td>
+                                        <td class="py-3 bg-info bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-dark text-white"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                    </tr>
+                                    <tr class="border-top border-light">
+                                        <td class="text-start py-3 ps-4 text-muted fw-500"><i class="bi bi-globe2 me-2 text-secondary"></i>Monitor Satelital 3D y Clima</td>
+                                        <td class="py-3 bg-info bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-dark text-white"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                    </tr>
+                                    <tr class="border-top border-light">
+                                        <td class="text-start py-3 ps-4 text-muted fw-500"><i class="bi bi-geo-alt-fill me-2 text-secondary"></i>Alertas Satelitales Locales</td>
+                                        <td class="py-3 bg-info bg-opacity-10 fw-semibold small text-info">7 días</td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-dark text-white"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                    </tr>
+                                    <tr class="border-top border-light">
+                                        <td class="text-start py-3 ps-4 text-muted fw-500"><i class="bi bi-headset me-2 text-secondary"></i>Soporte Prioritario (Videollamada)</td>
+                                        <td class="py-3 bg-info bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-dark text-white"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                    </tr>
+                                    <tr class="border-top border-light">
+                                        <td class="text-start py-3 ps-4 text-muted fw-bold"><i class="bi bi-globe-americas me-2" style="color: var(--primary-color);"></i>Red Social (AgroRed)</td>
+                                        <td class="py-3 bg-info bg-opacity-10 fw-semibold small text-info">7 días</td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                        <td class="py-3 bg-dark text-white"><i class="bi bi-check-lg text-success fs-5"></i></td>
+                                    </tr>
+                                    <tr class="border-top border-light" style="background: rgba(16, 185, 129, 0.05);">
+                                        <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-robot me-2"></i>Agro IA (Modo Chat)</td>
+                                        <td class="py-3 bg-info bg-opacity-10 fw-semibold small text-info">7 días</td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10 fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado</td>
+                                        <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado</td>
+                                    </tr>
+                                    <tr class="border-top border-light" style="background: rgba(16, 185, 129, 0.05);">
+                                        <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-mic-fill me-2"></i>Asistente de Voz Jarvis <span class="badge bg-warning text-dark ms-2" style="font-size:0.65rem;">ElevenLabs AI: En mantenimiento hasta nuevo aviso</span></td>
+                                        <td class="py-3 bg-info bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado (Voz Local Activa)</td>
+                                    </tr>
+                                    <tr class="border-top border-light" style="background: rgba(16, 185, 129, 0.05);">
+                                        <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-airplane-engines me-2"></i>AgroDrones Programables <span class="badge bg-success text-white ms-2" style="font-size:0.65rem;">Próximamente</span></td>
+                                        <td class="py-3 bg-info bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                        <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-stars text-warning fs-5"></i> Exclusivo (Vista Previa)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -135,9 +291,14 @@
                                 <i class="bi bi-award"></i>
                             </div>
                             <h4 class="fw-bold text-dark mb-1">Bronce</h4>
-                            <div class="mb-4">
+                            <div class="mb-3">
                                 <span class="fs-1 fw-900 text-dark">$350</span><span class="text-muted fw-bold">/mes</span>
                             </div>
+                            <ul class="list-unstyled text-start small text-muted mb-4">
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 1,000 agricultores</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>3 cooperativas asignables</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Panel de administración</li>
+                            </ul>
                             <button class="btn btn-agro-outline w-100 py-3 rounded-pill fw-bold mt-auto" onclick="initiateBankTransferPurchase('Bronce (Nacional)', 350, 'government')">Comprar Licencia (Transferencia)</button>
                         </div>
                     </div>
@@ -151,9 +312,14 @@
                                 <i class="bi bi-gem"></i>
                             </div>
                             <h4 class="fw-bold text-dark mb-1">Platinium</h4>
-                            <div class="mb-4">
+                            <div class="mb-3">
                                 <span class="fs-1 fw-900 text-dark">$750</span><span class="text-muted fw-bold">/mes</span>
                             </div>
+                            <ul class="list-unstyled text-start small text-muted mb-4">
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 2,500 agricultores</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>10 cooperativas y AgroRed</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Alertas satelitales locales</li>
+                            </ul>
                             <button class="btn btn-secondary w-100 py-3 rounded-pill fw-bold mt-auto text-white shadow-sm" onclick="initiateBankTransferPurchase('Platinium (Nacional)', 750, 'government')" style="background: #6c757d; border: none;">Comprar Licencia (Transferencia)</button>
                         </div>
                     </div>
@@ -168,9 +334,14 @@
                                 <i class="bi bi-diamond-fill"></i>
                             </div>
                             <h4 class="fw-bold text-success mb-1">Diamante</h4>
-                            <div class="mb-4 text-success">
+                            <div class="mb-3 text-success">
                                 <span class="fs-1 fw-900">$1500</span><span class="fw-bold opacity-75">/mes</span>
                             </div>
+                            <ul class="list-unstyled text-start small text-muted mb-4">
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Hasta 5,000 agricultores</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>25 cooperativas + Agro IA</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Soporte por videollamada</li>
+                            </ul>
                             <button class="btn btn-agro-primary w-100 py-3 rounded-pill fw-bold mt-auto shadow" onclick="initiateBankTransferPurchase('Diamante (Nacional)', 1500, 'government')">Comprar Licencia (Transferencia)</button>
                         </div>
                     </div>
@@ -178,15 +349,21 @@
 
                 <!-- Esmeralda -->
                 <div class="col-lg-3 col-md-6">
-                    <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow bg-dark text-white" style="border-top: 5px solid #20c997 !important;">
-                        <div class="card-body p-4 text-center d-flex flex-column">
+                    <div class="card border-0 shadow-sm h-100 rounded-4 transition-all hover-shadow bg-dark text-white position-relative" style="border-top: 5px solid #20c997 !important;">
+                        <div class="position-absolute top-0 start-50 translate-middle badge rounded-pill px-3 py-2 shadow-sm text-uppercase text-dark fw-bold" style="background: #20c997; font-size: 10px; letter-spacing: 1px;">Máxima Gama</div>
+                        <div class="card-body p-4 text-center d-flex flex-column mt-2">
                             <div class="icon-box-v2 bg-white text-dark shadow-sm mb-3 mx-auto" style="width: 50px; height: 50px; font-size: 20px;">
                                 <i class="bi bi-globe-americas"></i>
                             </div>
                             <h4 class="fw-bold text-white mb-1">Esmeralda</h4>
-                            <div class="mb-4 text-white">
+                            <div class="mb-3 text-white">
                                 <span class="fs-1 fw-900">$3000</span><span class="text-white-50 fw-bold">/mes</span>
                             </div>
+                            <ul class="list-unstyled text-start small text-white-50 mb-4">
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Agricultores y cooperativas ∞</li>
+                                <li class="mb-2"><i class="bi bi-check2 text-success me-2"></i>Jurisdicción país + Jarvis AI</li>
+                                <li class="mb-2"><i class="bi bi-airplane-engines text-info me-2"></i><strong class="text-white">AgroDrones</strong> <span class="badge bg-warning text-dark ms-1" style="font-size: 9px;">Próximamente</span></li>
+                            </ul>
                             <button class="btn w-100 py-3 rounded-pill fw-bold mt-auto text-dark shadow-sm" onclick="initiateBankTransferPurchase('Esmeralda (Nacional)', 3000, 'government')" style="background: #20c997;">Comprar Licencia (Transferencia)</button>
                         </div>
                     </div>
@@ -264,11 +441,18 @@
                                 <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado</td>
                             </tr>
                             <tr class="border-top border-light" style="background: rgba(16, 185, 129, 0.05);">
-                                <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-mic-fill me-2"></i>Asistente de Voz Jarvis <span class="badge bg-info text-dark ms-2" style="font-size:0.65rem;">Powered by ElevenLabs AI</span></td>
+                                <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-mic-fill me-2"></i>Asistente de Voz Jarvis <span class="badge bg-warning text-dark ms-2" style="font-size:0.65rem;">ElevenLabs AI: En mantenimiento hasta nuevo aviso</span></td>
                                 <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
                                 <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
                                 <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
-                                <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado (Voz HD)</td>
+                                <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-check-circle-fill text-success fs-5"></i> Integrado (Voz Local Activa)</td>
+                            </tr>
+                            <tr class="border-top border-light" style="background: rgba(16, 185, 129, 0.05);">
+                                <td class="text-start py-3 ps-4 fw-bold text-success"><i class="bi bi-airplane-engines me-2"></i>AgroDrones Programables <span class="badge bg-success text-white ms-2" style="font-size:0.65rem;">Próximamente</span></td>
+                                <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                <td class="py-3"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                <td class="py-3 bg-success bg-opacity-10"><i class="bi bi-x-lg text-danger fs-5 opacity-50"></i></td>
+                                <td class="py-3 bg-dark text-white fw-bold"><i class="bi bi-stars text-warning fs-5"></i> Exclusivo (Vista Previa)</td>
                             </tr>
                         </tbody>
                     </table>
@@ -353,7 +537,7 @@
                             <div>
                                 <h5 class="fw-bold text-white mb-1">Membresías y Créditos Oficiales en Uso</h5>
                                 <p class="small text-white-50 mb-0">
-                                    Nuestra arquitectura opera utilizando créditos y beneficios oficiales de nivel empresarial: <strong>OpenAI Códice (Codex - Créditos $100 USD)</strong>, <strong>API de OpenAI GPT-4o ($50 USD Créditos)</strong> como IA Madre del ecosistema, licencias de síntesis neural de <strong>ElevenLabs AI</strong> para voz humana hiperrealista, y flujos automatizados con <strong>n8n Pro ($60 USD - 1 mes)</strong>.
+                                    Nuestra arquitectura opera utilizando créditos y beneficios oficiales de nivel empresarial: <strong>OpenAI Códice (Codex - Créditos $100 USD)</strong>, <strong>API de OpenAI GPT-4o ($50 USD Créditos)</strong> como IA Madre del ecosistema, y flujos automatizados con <strong>n8n Pro ($60 USD - 1 mes)</strong>. <span class="badge bg-warning text-dark ms-1">ElevenLabs AI: En mantenimiento hasta nuevo aviso</span>
                                 </p>
                             </div>
                         </div>
@@ -370,10 +554,10 @@
                         <i class="bi bi-mic-fill" style="text-shadow: 0 0 10px rgba(16, 185, 129, 0.8);"></i>
                     </div>
                     <div class="badge mb-3 px-3 py-2 text-uppercase text-white border border-success" style="background: rgba(16, 185, 129, 0.2); backdrop-filter: blur(5px); letter-spacing: 1px;">Inteligencia Madre Exclusiva</div>
-                    <div class="badge mb-3 ms-2 px-3 py-2 text-uppercase text-dark bg-info fw-bold shadow-sm" style="letter-spacing: 1px;"><i class="bi bi-broadcast me-1"></i> Voz Hiperrealista ElevenLabs AI</div>
+                    <div class="badge mb-3 ms-2 px-3 py-2 text-uppercase text-dark bg-warning fw-bold shadow-sm" style="letter-spacing: 1px;"><i class="bi bi-wrench-adjustable-circle me-1"></i> ElevenLabs AI: En mantenimiento hasta nuevo aviso</div>
                     <h2 class="fw-bold mb-3 text-white display-5" style="text-shadow: 0 2px 10px rgba(0,0,0,0.5);">Conoce a <span class="text-success">Jarvis</span></h2>
                     <p class="text-white-50 mb-5 mx-auto" style="max-width: 800px; font-size: 1.2rem; line-height: 1.6;">
-                        El primer asistente agrícola global por voz, impulsado por síntesis neural hiperrealista de <strong class="text-info">ElevenLabs AI</strong> y el cerebro de la <strong class="text-success">IA Madre OpenAI GPT-4o / Códice (Codex)</strong>. Di <strong class="text-white">"Hey Jarvis"</strong> y controla absolutamente todo el sistema sin tocar una pantalla.
+                        El primer asistente agrícola global por voz con el cerebro de la <strong class="text-success">IA Madre AgroSmart</strong>. Nota: el módulo neural de <strong class="text-warning">ElevenLabs AI</strong> se encuentra <strong>en mantenimiento hasta nuevo aviso</strong>, operando actualmente con voz nativa de respuesta instantánea. Di <strong class="text-white">"Hey Jarvis"</strong> y controla el sistema sin tocar una pantalla.
                     </p>
 
                     <div class="row g-4 text-start justify-content-center">
@@ -601,6 +785,79 @@
             }
         };
 
+        window.activateFreeTrial = async function() {
+            const user = await window.AuthObj.getCurrentUser(true);
+            if (!user) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Inicia Sesión',
+                    text: 'Inicia sesión o crea una cuenta para activar tu prueba gratuita de 7 días.',
+                    confirmButtonText: 'Ir al Login',
+                    confirmButtonColor: 'var(--primary-color)'
+                }).then(() => {
+                    window.location.href = 'index.html';
+                });
+                return;
+            }
+
+            if (user.role === 'global_owner') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Acceso Global Activo',
+                    text: 'Tu cuenta de Dueño Global ya posee acceso ilimitado equivalente al Plan Esmeralda.',
+                    confirmButtonColor: 'var(--primary-color)'
+                });
+                return;
+            }
+
+            const effectivePlan = window.DB.getEffectiveUserPlan ? await window.DB.getEffectiveUserPlan(user) : (user.plan || 'none');
+            if (['bronce', 'platinium', 'diamante', 'esmeralda'].includes(effectivePlan)) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Plan Superior Activo',
+                    text: `Ya cuentas con el plan ${effectivePlan.toUpperCase()} activo en tu cuenta o región.`,
+                    confirmButtonColor: 'var(--primary-color)'
+                });
+                return;
+            }
+
+            if (window.DB.hasUsedFreeTrial && await window.DB.hasUsedFreeTrial(user)) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Prueba Ya Utilizada',
+                    text: 'Tu cuenta ya disfrutó de la prueba gratuita de 7 días. Elige uno de nuestros planes individuales para continuar.',
+                    confirmButtonColor: 'var(--primary-color)'
+                });
+                return;
+            }
+
+            const confirmRes = await Swal.fire({
+                icon: 'question',
+                title: 'Activar Prueba Gratis (7 Días)',
+                html: 'Disfrutarás durante <strong>7 días</strong> de hasta 3 parcelas, mapa satelital 3D, calendario lunar, <strong>AgroRed</strong> y <strong>Agro IA</strong> sin costo.',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, activar ahora',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#10b981'
+            });
+            if (!confirmRes.isConfirmed) return;
+
+            Swal.fire({ title: 'Activando prueba gratuita...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const updated = await window.DB.activateFreeTrial(user.id, 7);
+                const endDate = updated && updated.plan_end ? new Date(updated.plan_end).toLocaleDateString() : 'en 7 días';
+                await Swal.fire({
+                    icon: 'success',
+                    title: '¡Prueba Gratis Activada!',
+                    html: `Tu prueba de <strong>7 días</strong> está activa hasta el <strong>${endDate}</strong>.`,
+                    confirmButtonColor: '#10b981'
+                });
+                window.location.href = 'dashboard.html';
+            } catch (err) {
+                Swal.fire('Atención', err.message || 'No se pudo activar la prueba gratuita.', 'warning');
+            }
+        };
+
         document.addEventListener('DOMContentLoaded', async () => {
             if (window.initLayout) window.initLayout();
 
@@ -611,6 +868,29 @@
                 await new Promise(resolve => setTimeout(resolve, 300));
                 loadingState.style.display = 'none';
                 pricingSection.style.display = 'block';
+
+                const user = typeof AuthObj !== 'undefined' ? await AuthObj.getCurrentUser() : null;
+                const trialBtn = document.getElementById('btn-activate-free-trial');
+                const trialNote = document.getElementById('free-trial-status-note');
+                if (user && trialBtn && trialNote && window.DB) {
+                    const effectivePlan = window.DB.getEffectiveUserPlan ? await window.DB.getEffectiveUserPlan(user) : 'none';
+                    if (user.role === 'global_owner') {
+                        trialNote.textContent = 'Tu cuenta Global Owner tiene acceso total Esmeralda.';
+                    } else if (effectivePlan === 'trial' && user.plan_end) {
+                        const days = Math.max(1, Math.ceil((new Date(user.plan_end) - new Date()) / 86400000));
+                        trialBtn.innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Prueba Activa (${days} días restantes)`;
+                        trialBtn.classList.replace('btn-agro-primary', 'btn-success');
+                        trialNote.textContent = `Vence el ${new Date(user.plan_end).toLocaleDateString()}`;
+                    } else if (['bronce', 'platinium', 'diamante', 'esmeralda'].includes(effectivePlan)) {
+                        trialBtn.innerHTML = `<i class="bi bi-shield-check me-2"></i>Plan ${effectivePlan.toUpperCase()} Activo`;
+                        trialNote.textContent = 'Ya cuentas con un plan superior activo.';
+                    } else if (window.DB.hasUsedFreeTrial && await window.DB.hasUsedFreeTrial(user)) {
+                        trialBtn.innerHTML = '<i class="bi bi-lock-fill me-2"></i>Prueba Gratuita Utilizada';
+                        trialBtn.disabled = true;
+                        trialBtn.classList.replace('btn-agro-primary', 'btn-secondary');
+                        trialNote.textContent = 'Elige un plan individual para continuar.';
+                    }
+                }
             } catch (err) {
                 console.warn("Error in services initialization:", err);
                 loadingState.style.display = 'none';

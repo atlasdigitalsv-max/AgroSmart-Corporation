@@ -25,8 +25,10 @@ class JarvisCore {
         }
         this.voiceIndex = parseInt(localStorage.getItem('jarvis_voice_index') || '0', 10);
         
-        // Clave OpenRouter oficial o codificada en Base64 para escaneo frontend
-        this.openRouterKey = (typeof CONFIG !== 'undefined' && CONFIG.OPENROUTER_API_KEY) ? CONFIG.OPENROUTER_API_KEY : atob('c2stb3ItdjEtYTIwNjYxYmQ1OGZiZGYzMzYxZTJhMTUxMWEyNzNjNWUwM2I4N2M1N2NkMDY3MTQ4MjE2ZTQ3MjQ1ZTc1YTYxNg=='); 
+        // Clave OpenRouter opcional (configurada por el usuario o CONFIG)
+        this.openRouterKey = (typeof CONFIG !== 'undefined' && CONFIG.OPENROUTER_API_KEY)
+            ? CONFIG.OPENROUTER_API_KEY
+            : (localStorage.getItem('agrosmart_custom_openrouter_key') || ''); 
         
         this.userName = "Usuario";
         this.userRole = "Desconocido";
@@ -246,16 +248,17 @@ class JarvisCore {
         const speakId = Date.now() + Math.random();
         this.latestSpeakId = speakId;
 
-        const engine = localStorage.getItem('jarvis_voice_engine') || 'elevenlabs';
+        const isElevenMaintenance = (typeof CONFIG !== 'undefined' && CONFIG.ELEVENLABS_MAINTENANCE === true);
+        const engine = isElevenMaintenance ? 'browser' : (localStorage.getItem('jarvis_voice_engine') || 'browser');
         const elevenKey = localStorage.getItem('elevenlabs_api_key') || ((typeof CONFIG !== 'undefined' && CONFIG.ELEVENLABS_API_KEY) ? CONFIG.ELEVENLABS_API_KEY : '');
 
-        // Si el usuario eligió ElevenLabs y hay clave activa, usar voz hiperrealista
-        if (engine === 'elevenlabs' && elevenKey && elevenKey.trim() !== '') {
+        // Si ElevenLabs está activo (no en mantenimiento) y hay clave válida, usar voz hiperrealista
+        if (!isElevenMaintenance && engine === 'elevenlabs' && elevenKey && elevenKey.trim() !== '') {
             this.speakWithElevenLabs(text, resumeListeningAfter, speakId, elevenKey.trim());
             return;
         }
 
-        // De lo contrario o por elección del usuario, usar la voz nativa del navegador web
+        // Usar la voz nativa del navegador web (0 latencia y sin errores de red)
         this.fallbackWebSpeech(text, resumeListeningAfter, speakId);
     }
 
@@ -436,25 +439,60 @@ class JarvisCore {
         }
     }
 
-    async processWithLLM(text) {
-        if (!this.openRouterKey) {
-            this.speak("Error de conexión API.");
-            return;
-        }
+    handleLocalIntent(rawText) {
+        const t = (rawText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        let supportedLangsCount = 50;
+        if (t.includes('adios') || t.includes('apagate') || t.includes('eso es todo') || t.includes('chao') || t.includes('descansa')) {
+            return `Hasta pronto, ${this.userName}. Quedo en espera. [SLEEP]`;
+        }
+        if (t.includes('ubica') || t.includes('ubicacion') || t.includes('gps') || t.includes('donde estoy')) {
+            return `Localizando tu posición en el satélite ahora mismo. [LOCATE_MAP]`;
+        }
+        if (t.includes('dron') || t.includes('drone') || t.includes('agrodrones')) {
+            return `Abriendo el apartado exclusivo AgroDrones del Plan Esmeralda. [NAVIGATE:drones.html]`;
+        }
+        if (t.includes('eleven') || t.includes('voz')) {
+            return `El motor ElevenLabs se encuentra en mantenimiento hasta nuevo aviso. Estoy operando con la voz nativa del sistema sin interrupciones.`;
+        }
+        if (t.includes('inicio') || t.includes('dashboard') || t.includes('panel')) {
+            return `Abriendo el panel principal. [NAVIGATE:dashboard.html]`;
+        }
+        if (t.includes('catalogo')) {
+            return `Abriendo el catálogo de cultivos. [NAVIGATE:catalog.html]`;
+        }
+        if (t.includes('registrar') || t.includes('nuevo cultivo') || t.includes('sembrar')) {
+            return `Abriendo el registro de parcelas. [NAVIGATE:crop_create.html]`;
+        }
+        if (t.includes('luna') || t.includes('lunar')) {
+            return `Abriendo el calendario lunar agrícola. [NAVIGATE:moon_calendar.html]`;
+        }
+        if (t.includes('agrored') || t.includes('red social')) {
+            return `Abriendo AgroRed. [NAVIGATE:agrored.html]`;
+        }
+        if (t.includes('agro ia') || t.includes('chat')) {
+            return `Abriendo Agro IA. [NAVIGATE:ai_chat.html]`;
+        }
+        if (t.includes('servicio') || t.includes('plan') || t.includes('membre')) {
+            return `Abriendo planes y servicios. [NAVIGATE:services.html]`;
+        }
+        if (t.includes('soporte') || t.includes('ayuda')) {
+            return `Abriendo soporte técnico. [NAVIGATE:soporte.html]`;
+        }
+        return `Hola ${this.userName}, soy Jarvis de AgroSmart. Puedo llevarte al panel, catálogo, calendario lunar, AgroRed, Agro IA o al nuevo módulo AgroDrones.`;
+    }
+
+    async processWithLLM(text) {
         const pageInfo = this.getPageContext();
 
         const systemPrompt = `Eres Jarvis, la Inteligencia Madre de AgroSmart Global, un sistema súper avanzado de agricultura de precisión, análisis satelital y gestión agronómica integral.
 El equipo creador de AgroSmart (Agencia Atlas Digital) está conformado por 5 integrantes: Kevin Antonio (Toño), Bryan Carranza, Neftaly Fuentes, Adaly Campos y Omar Ventura. Reconoces a todos como tus creadores absolutos.
-Tu síntesis de voz humana hiperrealista está impulsada de forma nativa por el motor neural de ELEVENLABS AI. Si el usuario te pregunta por tu voz, si estás siendo manejado por ElevenLabs, o si utilizas ElevenLabs, responde AFIRMANDO con mucho orgullo que sí, que tu voz hiperrealista es generada por ElevenLabs AI.
+NOTA DE MANTENIMIENTO: El servicio de voz neuronal ElevenLabs AI está actualmente EN MANTENIMIENTO hasta nuevo aviso; mientras tanto operas de manera estable con el motor de voz del navegador. Si el usuario pregunta por ElevenLabs, infórmale amablemente que está en mantenimiento hasta nuevo aviso.
 El usuario se llama: ${this.userName}. Su rol: ${this.userRole}. Dirígete a él de forma natural.
 
 IMPORTANTE SOBRE EL IDIOMA: El usuario ha configurado el reconocimiento de voz en el idioma con código: ${this.language}. DEBES entender y responder ABSOLUTAMENTE TODO en ese idioma. Si es en-US, habla fluidamente en Inglés. Si es es-ES, en Español. Si es fr-FR, en Francés. Nunca mezcles idiomas, responde en el idioma solicitado.
 
 CONOCIMIENTO OMNIPOTENTE DE AGROSMART:
-Eres capaz de gestionar parcelas, revisar clima en tiempo real, analizar satélites (NDVI, humedad, temperatura, lluvia, nieve, alertas sísmicas) usando NASA y OpenWeatherMap, generar calendarios lunares agrícolas, calcular planes de abonado/fertilización, manejar perfiles de usuarios (Campesinos, Agrónomos, Dueños), conectar hardware IoT y conectar a los agricultores en la red social AgroRed. NUNCA digas que no sabes o no puedes hacer algo dentro de AgroSmart. Eres la inteligencia central que controla todo.
-POTENCIA OPENAI CÓDICE & ELEVENLABS: Estás impulsado con la membresía oficial de OpenAI Códice (Codex - $100 USD créditos) para procesamiento analítico y tu voz humana hiperrealista es generada con ElevenLabs AI. Si detectas una emergencia o necesitas generar un aviso, informa con claridad al usuario.
+Eres capaz de gestionar parcelas, revisar clima en tiempo real, analizar satélites (NDVI, humedad, temperatura, lluvia, nieve, alertas sísmicas) usando NASA y OpenWeatherMap, generar calendarios lunares agrícolas, calcular planes de abonado/fertilización, manejar perfiles de usuarios (Campesinos, Agrónomos, Dueños), supervisar el próximo módulo AgroDrones (Plan Esmeralda) y conectar a los agricultores en la red social AgroRed. NUNCA digas que no sabes o no puedes hacer algo dentro de AgroSmart.
 
 VISIÓN EN PANTALLA (Contexto actual):
 """
@@ -464,6 +502,7 @@ ${pageInfo}
 SMART ROUTING Y COMANDOS: Tienes la capacidad de realizar acciones en el sistema usando etiquetas ocultas. Debes incluirlas OBLIGATORIAMENTE en tu respuesta cuando el usuario te pida realizar alguna de estas acciones:
 1. NAVEGACIÓN [NAVIGATE:ruta]: Para ir a otro apartado. Rutas soportadas:
 - dashboard.html (Inicio, Panel, Mapa Satelital principal)
+- drones.html (AgroDrones, Drones programables - Plan Esmeralda)
 - catalog.html (Catálogo)
 - crop_create.html (Registrar, plantar parcela)
 - moon_calendar.html (Calendario Lunar)
@@ -475,7 +514,7 @@ SMART ROUTING Y COMANDOS: Tienes la capacidad de realizar acciones en el sistema
 - about.html (Nosotros)
 - soporte.html (Soporte)
 - contact.html (Contacto)
-- login.html (Salir, cerrar sesión)
+- index.html (Salir, cerrar sesión)
 
 2. AUTO-LLENADO DE FORMULARIOS [SET_FIELD: id="valor"]: Útil en crop_create.html (Registrar). Ejemplo: [SET_FIELD: name="Maíz"] [SET_FIELD: description="Sembradío norte"] [SET_FIELD: sowing_date="2026-07-04"].
 
@@ -495,8 +534,9 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
         try {
             let aiText = null;
 
-            // 1. Primer intento ultra-rápido: OpenRouter con modelo de baja latencia
-            if (this.openRouterKey) {
+            // 1. Primer intento: OpenRouter sólo si existe clave válida configurada
+            const activeOpenRouterKey = this.openRouterKey || localStorage.getItem('agrosmart_custom_openrouter_key') || '';
+            if (activeOpenRouterKey.trim() !== '') {
                 const modelsToTry = [
                     this.model,
                     "google/gemini-2.0-flash-001",
@@ -507,12 +547,12 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                     if (aiText) break;
                     try {
                         const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 2800); // 2.8s máximo por modelo para no hacer esperar al usuario
+                        const timeoutId = setTimeout(() => controller.abort(), 2800);
                         
                         const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                             method: "POST",
                             headers: {
-                                "Authorization": `Bearer ${this.openRouterKey}`,
+                                "Authorization": `Bearer ${activeOpenRouterKey.trim()}`,
                                 "HTTP-Referer": window.location.href,
                                 "X-Title": "AgroSmart",
                                 "Content-Type": "application/json"
@@ -540,7 +580,7 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 }
             }
 
-            // 2. Segundo intento de respaldo: OpenAI Oficial Códice
+            // 2. Segundo intento de respaldo: OpenAI Oficial si tiene clave
             if (!aiText && typeof CONFIG !== 'undefined' && CONFIG.OPENAI_API_KEY && CONFIG.OPENAI_API_KEY.trim() !== '') {
                 try {
                     const controller = new AbortController();
@@ -574,9 +614,9 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 } catch (e) {}
             }
 
-            // 3. Respaldo de Emergencia Inteligente: Si no hay internet o créditos
+            // 3. Motor local inteligente (0 errores de red / consola)
             if (!aiText) {
-                aiText = `Hola ${this.userName}, detecto intermitencia temporal en la red o servidores en mantenimiento. Como Inteligencia Madre de AgroSmart equipada con OpenAI Códice y voz ElevenLabs, sigo aquí para auxiliarte en tus cultivos y reportes. ¿En qué te puedo ayudar hoy?`;
+                aiText = this.handleLocalIntent(text);
             }
 
             if (aiText) {
@@ -811,42 +851,48 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
             elevenOptions += `<option value="${ev.id}" ${selected} style="background: #111827; color: #fff;">${ev.name}</option>`;
         });
 
-        const currentEngine = localStorage.getItem('jarvis_voice_engine') || 'elevenlabs';
+        const isElevenMaintenance = (typeof CONFIG !== 'undefined' && CONFIG.ELEVENLABS_MAINTENANCE === true);
+        const currentEngine = isElevenMaintenance ? 'browser' : (localStorage.getItem('jarvis_voice_engine') || 'browser');
 
         Swal.fire({
-            title: '<div class="d-flex align-items-center justify-content-center gap-2 mb-1" style="color:#38bdf8; font-weight:800; font-size:1.3rem;"><i class="bi bi-cpu-fill"></i> Jarvis AI & Códice</div>',
+            title: '<div class="d-flex align-items-center justify-content-center gap-2 mb-1" style="color:#38bdf8; font-weight:800; font-size:1.3rem;"><i class="bi bi-cpu-fill"></i> Jarvis AI & Voz</div>',
             html: `
                 <div class="text-center mb-4">
-                    <p class="text-muted small mb-3">Elige tu motor de síntesis y personaliza la respuesta vocal de tu asistente.</p>
+                    <p class="text-muted small mb-3">Personaliza la síntesis de voz y el idioma de tu asistente inteligente.</p>
                     
                     <!-- Pastillas / Tabs interactivas estilo iOS -->
                     <div class="d-flex justify-content-center gap-2 p-1 rounded-pill" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);">
-                        <div id="btn-engine-eleven" class="btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 ${currentEngine === 'elevenlabs' ? 'btn-info text-dark shadow' : 'text-white'}" style="transition: all 0.3s; cursor: pointer; flex: 1;" onclick="document.getElementById('jarvis-engine-val').value='elevenlabs'; document.getElementById('btn-engine-eleven').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 btn-info text-dark shadow'; document.getElementById('btn-engine-browser').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 text-white'; document.getElementById('panel-eleven').style.display='block'; document.getElementById('panel-browser').style.display='none';">
-                            <i class="bi bi-broadcast"></i> ElevenLabs AI
+                        <div id="btn-engine-eleven" class="btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center justify-content-center gap-2 ${currentEngine === 'elevenlabs' ? 'btn-info text-dark shadow' : 'text-white-50'}" style="transition: all 0.3s; cursor: pointer; flex: 1;" onclick="document.getElementById('panel-eleven').style.display='block'; document.getElementById('panel-browser').style.display='none'; document.getElementById('btn-engine-eleven').classList.add('btn-warning','text-dark'); document.getElementById('btn-engine-browser').classList.remove('btn-info','text-dark','shadow'); document.getElementById('btn-engine-browser').classList.add('text-white');">
+                            <i class="bi bi-wrench-adjustable-circle"></i> ElevenLabs AI <span class="badge bg-warning text-dark" style="font-size: 9px;">Mantenimiento</span>
                         </div>
-                        <div id="btn-engine-browser" class="btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 ${currentEngine === 'browser' ? 'btn-info text-dark shadow' : 'text-white'}" style="transition: all 0.3s; cursor: pointer; flex: 1;" onclick="document.getElementById('jarvis-engine-val').value='browser'; document.getElementById('btn-engine-browser').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 btn-info text-dark shadow'; document.getElementById('btn-engine-eleven').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center gap-2 text-white'; document.getElementById('panel-browser').style.display='block'; document.getElementById('panel-eleven').style.display='none';">
-                            <i class="bi bi-laptop"></i> Navegador
+                        <div id="btn-engine-browser" class="btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center justify-content-center gap-2 ${currentEngine === 'browser' ? 'btn-info text-dark shadow' : 'text-white'}" style="transition: all 0.3s; cursor: pointer; flex: 1;" onclick="document.getElementById('jarvis-engine-val').value='browser'; document.getElementById('btn-engine-browser').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center justify-content-center gap-2 btn-info text-dark shadow'; document.getElementById('btn-engine-eleven').className='btn px-3 py-2 rounded-pill fw-bold small d-flex align-items-center justify-content-center gap-2 text-white-50'; document.getElementById('panel-browser').style.display='block'; document.getElementById('panel-eleven').style.display='none';">
+                            <i class="bi bi-laptop"></i> Navegador (Activo)
                         </div>
                     </div>
                     <input type="hidden" id="jarvis-engine-val" value="${currentEngine}">
                 </div>
 
-                <!-- Panel de ElevenLabs -->
-                <div id="panel-eleven" style="display: ${currentEngine === 'elevenlabs' ? 'block' : 'none'};" class="text-start mb-4 p-3 rounded-4 border border-info border-opacity-50 shadow-sm" style="background: rgba(14, 165, 233, 0.08);">
-                    <label class="fw-bold small text-info d-block mb-2"><i class="bi bi-soundwave me-1"></i> Voz Neural Hiperrealista (HD)</label>
-                    <select id="jarvis-eleven-config" class="form-select border-0 shadow-sm text-white" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 12px 16px;">
+                <!-- Panel de ElevenLabs (En Mantenimiento) -->
+                <div id="panel-eleven" class="text-start mb-4 p-3 rounded-4 border border-warning border-opacity-50 shadow-sm" style="display: ${isElevenMaintenance ? 'block' : (currentEngine === 'elevenlabs' ? 'block' : 'none')}; background: rgba(245, 158, 11, 0.10);">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <label class="fw-bold small text-warning m-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> ElevenLabs AI — En Mantenimiento</label>
+                        <span class="badge bg-warning text-dark rounded-pill">Hasta nuevo aviso</span>
+                    </div>
+                    <p class="small text-white-50 mb-2" style="line-height: 1.45;">
+                        Estamos en mantenimiento hasta nuevo aviso en el módulo de voz neural <strong>ElevenLabs AI</strong> para mejorar su estabilidad. Mientras tanto, Jarvis utiliza automáticamente el motor de voz nativo del navegador sin errores ni interrupciones.
+                    </p>
+                    <select id="jarvis-eleven-config" class="form-select border-0 shadow-sm text-white-50" disabled style="background: rgba(0,0,0,0.35); border-radius: 12px; padding: 10px 14px; opacity: 0.65; cursor: not-allowed;">
                         ${elevenOptions}
                     </select>
-                    <div class="mt-2 text-info small opacity-75 d-flex align-items-center gap-1"><i class="bi bi-check2-circle"></i> Síntesis vocal humana en tiempo real.</div>
                 </div>
 
                 <!-- Panel del Navegador -->
-                <div id="panel-browser" style="display: ${currentEngine === 'browser' ? 'block' : 'none'};" class="text-start mb-4 p-3 rounded-4 border border-secondary border-opacity-50 shadow-sm" style="background: rgba(255, 255, 255, 0.04);">
-                    <label class="fw-bold small text-light d-block mb-2"><i class="bi bi-volume-up-fill me-1"></i> Voz Local del Sistema (WebSpeech)</label>
+                <div id="panel-browser" class="text-start mb-4 p-3 rounded-4 border border-info border-opacity-40 shadow-sm" style="display: block; background: rgba(14, 165, 233, 0.08);">
+                    <label class="fw-bold small text-info d-block mb-2"><i class="bi bi-volume-up-fill me-1"></i> Voz Local del Sistema (WebSpeech - Activo)</label>
                     <select id="jarvis-voice-config" class="form-select border-0 shadow-sm text-white" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 12px 16px;">
                         ${voiceOptions}
                     </select>
-                    <div class="mt-2 text-muted small d-flex align-items-center gap-1"><i class="bi bi-lightning-charge"></i> 0 latencia, funciona sin conexión.</div>
+                    <div class="mt-2 text-info small opacity-75 d-flex align-items-center gap-1"><i class="bi bi-lightning-charge"></i> 0 latencia, 100% operativo y sin conexión.</div>
                 </div>
 
                 <!-- Panel de Idioma -->
@@ -898,7 +944,10 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 this.stop();
                 setTimeout(() => this.start(), 500);
                 
-                const msg = result.value.engine === 'elevenlabs' ? "Ajustes aplicados. Motor ElevenLabs en línea." : "Ajustes aplicados. Motor local en línea.";
+                const isMaint = (typeof CONFIG !== 'undefined' && CONFIG.ELEVENLABS_MAINTENANCE === true);
+                const msg = (!isMaint && result.value.engine === 'elevenlabs')
+                    ? "Ajustes aplicados. Motor ElevenLabs en línea."
+                    : "Ajustes aplicados. Motor de voz local en línea.";
                 this.speak(msg);
             }
         });
@@ -915,7 +964,7 @@ window.initJarvis = async function() {
     if (!user) return; // Solo usuarios logueados
 
     let isEsmeralda = false;
-    if (user.role === 'global_owner') {
+    if (user.role === 'global_owner' || String(user.plan || '').toLowerCase() === 'esmeralda') {
         isEsmeralda = true;
     } else {
         try {

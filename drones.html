@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroDrones Autónomos - Próximamente | AgroSmart Esmeralda</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/modern_agro.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="img/logo.png">
+    <style>
+        .drones-workspace {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 32px 20px 80px 20px;
+        }
+
+        .minimal-hero {
+            background: radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.14), transparent 52%),
+                        radial-gradient(circle at 10% 85%, rgba(14, 165, 233, 0.08), transparent 45%),
+                        rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 32px;
+            padding: 64px 42px;
+            box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.07);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .coming-soon-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.12);
+            color: #047857;
+            font-weight: 700;
+            font-size: 0.78rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border: 1px solid rgba(16, 185, 129, 0.25);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+            animation: dronePulse 2s infinite;
+        }
+
+        @keyframes dronePulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .drone-gallery-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 26px;
+            overflow: hidden;
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+            cursor: pointer;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .drone-gallery-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 24px 48px -14px rgba(16, 185, 129, 0.18);
+            border-color: rgba(16, 185, 129, 0.45);
+        }
+
+        .drone-gallery-card.selected {
+            border: 2px solid #10b981;
+            box-shadow: 0 20px 45px -10px rgba(16, 185, 129, 0.24);
+        }
+
+        .drone-img-wrap {
+            position: relative;
+            height: 220px;
+            overflow: hidden;
+            background: #f1f5f9;
+        }
+
+        .drone-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .drone-gallery-card:hover .drone-img-wrap img {
+            transform: scale(1.05);
+        }
+
+        .drone-status-overlay {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(8px);
+            color: #ffffff;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .sdk-tag {
+            display: inline-block;
+            background: #f1f5f9;
+            color: #334155;
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            margin: 0 4px 6px 0;
+        }
+
+        .config-studio-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(22px);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            border-radius: 30px;
+            padding: 36px;
+            box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.08);
+        }
+
+        .preview-stage {
+            position: relative;
+            border-radius: 22px;
+            overflow: hidden;
+            background: #0f172a;
+            min-height: 320px;
+        }
+
+        .preview-stage img {
+            width: 100%;
+            height: 320px;
+            object-fit: cover;
+            opacity: 0.92;
+            transition: opacity 0.3s ease;
+        }
+
+        .preview-telemetry-bar {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            padding: 12px 16px;
+            color: #ffffff;
+        }
+
+        .minimal-range {
+            accent-color: #10b981;
+        }
+
+        @media (max-width: 768px) {
+            .minimal-hero { padding: 42px 22px; border-radius: 24px; }
+            .config-studio-card { padding: 24px; }
+        }
+    </style>
+</head>
+<body class="page-body">
+    <div id="navbar-container"></div>
+
+    <main class="drones-workspace">
+        <!-- Minimalist Hero -->
+        <section class="minimal-hero mb-5 animate-slide-up">
+            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-4">
+                <span class="coming-soon-pill">
+                    <span class="pulse-dot"></span> Próximamente
+                </span>
+                <span class="badge rounded-pill bg-dark text-white px-3 py-2 fw-semibold" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                    <i class="bi bi-gem text-success me-1"></i> EXCLUSIVO PLAN ESMERALDA
+                </span>
+            </div>
+
+            <h1 class="display-4 fw-bold text-dark mb-3" style="letter-spacing: -0.03em;">
+                AgroDrones Autónomos
+            </h1>
+            <p class="lead text-muted mx-auto mb-4" style="max-width: 680px; font-weight: 400; line-height: 1.7;">
+                Un ecosistema minimalista de aviación agrícola programable. Muy pronto podrás vincular drones de campo compatibles para mapeo multiespectral NDVI, pulverización inteligente y telemetría en tiempo real sobre tus parcelas.
+            </p>
+
+            <div class="d-flex flex-wrap justify-content-center gap-3 text-muted small">
+                <span class="px-3 py-2 rounded-pill bg-white border"><i class="bi bi-cpu text-success me-1"></i> SDK Programable</span>
+                <span class="px-3 py-2 rounded-pill bg-white border"><i class="bi bi-geo-alt text-success me-1"></i> Rutas RTK por Polígono</span>
+                <span class="px-3 py-2 rounded-pill bg-white border"><i class="bi bi-droplet text-success me-1"></i> Dosificación Variable</span>
+            </div>
+        </section>
+
+        <!-- Minimalist Gallery of Programmable Agricultural Drones -->
+        <section class="mb-5 animate-slide-up animate-delay-1">
+            <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+                <div>
+                    <span class="text-uppercase text-success fw-bold small" style="letter-spacing: 0.08em;">Hardware Programable Compatible</span>
+                    <h2 class="fw-bold text-dark mt-1 mb-0">Drones de Campo Catalogados</h2>
+                </div>
+                <span class="text-muted small"><i class="bi bi-info-circle me-1"></i> Selecciona un modelo para previsualizar su configuración</span>
+            </div>
+
+            <div class="row g-4" id="drone-catalog-grid">
+                <!-- Cards injected cleanly by JS -->
+            </div>
+        </section>
+
+        <!-- Minimalist Configurator Preview (Próximamente) -->
+        <section class="config-studio-card animate-slide-up animate-delay-2" id="configurator-section">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom gap-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h3 class="fw-bold text-dark m-0">Configurador de Dron de Campo</h3>
+                        <span class="badge rounded-pill bg-warning text-dark px-3 py-1 fw-bold">Próximamente</span>
+                    </div>
+                    <p class="text-muted small mb-0 mt-1">Vista previa minimalista del módulo de programación de vuelo y pulverización autónoma.</p>
+                </div>
+                <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 rounded-pill fw-semibold" id="selected-sdk-badge">
+                    <i class="bi bi-code-slash me-1"></i> DJI Payload SDK
+                </span>
+            </div>
+
+            <div class="row g-4 align-items-center">
+                <!-- Visual Preview -->
+                <div class="col-lg-6">
+                    <div class="preview-stage shadow-sm">
+                        <img id="preview-drone-img" src="img/drone_agras.jpg" alt="Dron agrícola seleccionado">
+                        <div class="position-absolute top-0 start-0 m-3">
+                            <span class="badge rounded-pill bg-dark bg-opacity-75 text-white px-3 py-2" style="backdrop-filter: blur(8px);">
+                                <i class="bi bi-clock-history text-warning me-1"></i> Lanzamiento Próximamente
+                            </span>
+                        </div>
+                        <div class="preview-telemetry-bar">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold" id="preview-drone-name">DJI Agras T50 / T40</span>
+                                <span class="small text-success fw-semibold" id="preview-protocol-label">RTK • Waypoint API</span>
+                            </div>
+                            <div class="row g-2 text-center small">
+                                <div class="col-4 border-end border-secondary border-opacity-50">
+                                    <div class="text-white-50" style="font-size: 0.7rem;">ALTITUD</div>
+                                    <div class="fw-bold" id="telemetry-alt">18 m</div>
+                                </div>
+                                <div class="col-4 border-end border-secondary border-opacity-50">
+                                    <div class="text-white-50" style="font-size: 0.7rem;">VELOCIDAD</div>
+                                    <div class="fw-bold" id="telemetry-speed">6.5 m/s</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="text-white-50" style="font-size: 0.7rem;">COBERTURA EST.</div>
+                                    <div class="fw-bold text-info" id="telemetry-coverage">14.2 ha/h</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 p-3 rounded-4 bg-light border d-flex align-items-start gap-3">
+                        <i class="bi bi-shield-check text-success fs-4"></i>
+                        <div class="small text-muted">
+                            <strong class="text-dark d-block mb-1">Integración Nativa AgroSmart Esmeralda</strong>
+                            Las rutas KML/MAVLink generadas aquí se sincronizarán directamente con los polígonos registrados de tus parcelas y los mapas climáticos satelitales.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="col-lg-6">
+                    <form id="drone-preview-form" class="d-flex flex-column gap-3">
+                        <div>
+                            <label class="form-label small fw-bold text-uppercase text-muted">Modelo de Dron Programable</label>
+                            <select id="drone-model-select" class="form-select rounded-4 py-2 px-3"></select>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-uppercase text-muted">Parcela Objetivo</label>
+                                <select id="drone-parcel-select" class="form-select rounded-4 py-2 px-3">
+                                    <option value="demo">Parcela Principal (Vista Previa)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-uppercase text-muted">Tipo de Misión</label>
+                                <select id="drone-mission-select" class="form-select rounded-4 py-2 px-3">
+                                    <option value="Pulverización Selectiva">Pulverización Selectiva</option>
+                                    <option value="Mapeo Multiespectral NDVI">Mapeo Multiespectral NDVI</option>
+                                    <option value="Fertilización Granulada">Fertilización Granulada</option>
+                                    <option value="Inspección de Estrés Hídrico">Inspección de Estrés Hídrico</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span class="text-muted text-uppercase">Altura de Vuelo</span>
+                                <span class="text-success" id="label-altitude">18 m</span>
+                            </div>
+                            <input type="range" id="range-altitude" class="form-range minimal-range" min="3" max="60" value="18">
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span class="text-muted text-uppercase">Velocidad de Crucero</span>
+                                <span class="text-success" id="label-speed">6.5 m/s</span>
+                            </div>
+                            <input type="range" id="range-speed" class="form-range minimal-range" min="2" max="12" step="0.5" value="6.5">
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span class="text-muted text-uppercase">Solapamiento Lateral</span>
+                                <span class="text-success" id="label-overlap">75%</span>
+                            </div>
+                            <input type="range" id="range-overlap" class="form-range minimal-range" min="55" max="90" step="5" value="75">
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" class="btn btn-agro-primary w-100 py-3 rounded-pill fw-bold shadow-sm">
+                                <i class="bi bi-bell-fill me-2"></i>Próximamente — Guardar Pre-configuración
+                            </button>
+                            <p class="text-center text-muted small mt-2 mb-0">
+                                Este módulo se encuentra en fase de integración de telemetría. Disponible muy pronto en Plan Esmeralda.
+                            </p>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        const PROGRAMMABLE_DRONES = [
+            {
+                id: 'dji-agras-t50',
+                name: 'DJI Agras T50 / T40',
+                category: 'Pulverización & Esparcido Pesado',
+                image: 'img/drone_agras.jpg',
+                protocol: 'DJI Payload SDK • Waypoint RTK',
+                sdkBadge: 'DJI Payload SDK / MSDK',
+                specs: ['Tanque 40L líquido / 50kg sólido', 'Caudal 16–24 L/min', 'Radar Phased Array 360°'],
+                description: 'Dron agrícola de alta capacidad programable mediante SDK oficial para aspersión variable por mapas de prescripción y seguimiento automático de terreno.',
+                baseSwath: 11
+            },
+            {
+                id: 'dji-mavic-3m',
+                name: 'DJI Mavic 3 Multispectral',
+                category: 'Mapeo Multiespectral & Índices NDVI',
+                image: 'img/drone_multispectral.jpg',
+                protocol: 'DJI Cloud API • KML/KMZ',
+                sdkBadge: 'DJI Cloud API / Waypoint 2.0',
+                specs: ['RGB 20MP + 4 bandas (G, R, RE, NIR)', '43 min de autonomía', 'Cobertura hasta 200 ha/vuelo'],
+                description: 'Plataforma compacta programable para escaneo aéreo automatizado de salud vegetal, detección temprana de plagas y generación de prescripciones de abonado.',
+                baseSwath: 18
+            },
+            {
+                id: 'xag-px4-open',
+                name: 'XAG P100 Pro / ArduPilot PX4',
+                category: 'Arquitectura Abierta Programable',
+                image: 'img/drone_modular.jpg',
+                protocol: 'MAVLink 2.0 • ROS2 • SuperX 4',
+                sdkBadge: 'MAVLink 2.0 / DroneKit Python',
+                specs: ['Carga útil modular hasta 50 kg', 'Boquillas centrífugas 60–400 μm', 'Scripts autónomos & Geofencing'],
+                description: 'Ecosistema abierto compatible con MAVLink, DroneKit y controladores SuperX 4 para misiones personalizadas, siembra de precisión y sensores IoT en campo.',
+                baseSwath: 9.5
+            }
+        ];
+
+        let selectedDroneId = PROGRAMMABLE_DRONES[0].id;
+
+        function renderDroneCards() {
+            const grid = document.getElementById('drone-catalog-grid');
+            if (!grid) return;
+
+            grid.innerHTML = PROGRAMMABLE_DRONES.map(drone => `
+                <div class="col-lg-4 col-md-6">
+                    <div class="drone-gallery-card ${drone.id === selectedDroneId ? 'selected' : ''}" onclick="selectDrone('${drone.id}')">
+                        <div class="drone-img-wrap">
+                            <img src="${drone.image}" alt="${drone.name}">
+                            <span class="drone-status-overlay"><i class="bi bi-hourglass-split me-1 text-warning"></i>Próximamente</span>
+                        </div>
+                        <div class="p-4 d-flex flex-column flex-grow-1">
+                            <div class="text-success fw-bold small text-uppercase mb-1" style="letter-spacing: 0.05em;">${drone.category}</div>
+                            <h4 class="fw-bold text-dark mb-2">${drone.name}</h4>
+                            <p class="text-muted small mb-3">${drone.description}</p>
+                            <div class="mb-3">
+                                ${drone.specs.map(s => `<span class="sdk-tag"><i class="bi bi-check2 text-success me-1"></i>${s}</span>`).join('')}
+                            </div>
+                            <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold text-secondary"><i class="bi bi-cpu me-1"></i>${drone.sdkBadge}</span>
+                                <span class="badge rounded-pill bg-success bg-opacity-10 text-success px-3 py-2">Configurar</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateTelemetryPreview() {
+            const drone = PROGRAMMABLE_DRONES.find(d => d.id === selectedDroneId) || PROGRAMMABLE_DRONES[0];
+            const alt = parseFloat(document.getElementById('range-altitude').value);
+            const speed = parseFloat(document.getElementById('range-speed').value);
+            const overlap = parseFloat(document.getElementById('range-overlap').value);
+
+            document.getElementById('label-altitude').textContent = `${alt} m`;
+            document.getElementById('label-speed').textContent = `${speed} m/s`;
+            document.getElementById('label-overlap').textContent = `${overlap}%`;
+
+            document.getElementById('telemetry-alt').textContent = `${alt} m`;
+            document.getElementById('telemetry-speed').textContent = `${speed} m/s`;
+
+            // Cálculo estimado de cobertura (ha/h) basado en ancho efectivo, velocidad y solapamiento
+            const effectiveWidth = drone.baseSwath * (1 - overlap / 140) * (alt / 18 > 0.6 ? Math.min(1.3, alt / 18) : 0.7);
+            const haPerHour = Math.max(2.5, (effectiveWidth * speed * 3600) / 10000).toFixed(1);
+            document.getElementById('telemetry-coverage').textContent = `${haPerHour} ha/h`;
+        }
+
+        window.selectDrone = function(id) {
+            selectedDroneId = id;
+            const drone = PROGRAMMABLE_DRONES.find(d => d.id === id) || PROGRAMMABLE_DRONES[0];
+            document.getElementById('drone-model-select').value = id;
+            document.getElementById('preview-drone-img').src = drone.image;
+            document.getElementById('preview-drone-name').textContent = drone.name;
+            document.getElementById('preview-protocol-label').textContent = drone.protocol;
+            document.getElementById('selected-sdk-badge').innerHTML = `<i class="bi bi-code-slash me-1"></i> ${drone.sdkBadge}`;
+            renderDroneCards();
+            updateTelemetryPreview();
+        };
+
+        async function initDronesPage() {
+            if (window.initLayout) await window.initLayout('drones');
+
+            const user = typeof AuthObj !== 'undefined' ? await AuthObj.getCurrentUser(true) : null;
+            if (!user) {
+                window.location.replace('index.html');
+                return;
+            }
+
+            // Verificar exclusividad Plan Esmeralda (o global_owner)
+            const effectivePlan = (window.DB && window.DB.getEffectiveUserPlan)
+                ? await window.DB.getEffectiveUserPlan(user)
+                : 'none';
+
+            if (user.role !== 'global_owner' && effectivePlan !== 'esmeralda') {
+                if (typeof Swal !== 'undefined') {
+                    await Swal.fire({
+                        icon: 'info',
+                        title: 'Exclusivo Plan Esmeralda',
+                        text: 'AgroDrones Autónomos es un módulo reservado para miembros del Plan Esmeralda.',
+                        confirmButtonColor: '#10b981',
+                        confirmButtonText: 'Ver Planes'
+                    });
+                }
+                window.location.replace('services.html');
+                return;
+            }
+
+            // Poblar selector de drones
+            const modelSelect = document.getElementById('drone-model-select');
+            modelSelect.innerHTML = PROGRAMMABLE_DRONES.map(d => `<option value="${d.id}">${d.name} (${d.sdkBadge})</option>`).join('');
+            modelSelect.addEventListener('change', (e) => window.selectDrone(e.target.value));
+
+            // Poblar parcelas reales del usuario
+            const parcelSelect = document.getElementById('drone-parcel-select');
+            try {
+                const crops = await window.DB.getAllCrops(user);
+                if (crops && crops.length > 0) {
+                    parcelSelect.innerHTML = crops.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                }
+            } catch (e) {}
+
+            // Restaurar pre-configuración guardada si existe
+            const saved = localStorage.getItem(`agrodrones_preview_${user.id}`);
+            if (saved) {
+                try {
+                    const cfg = JSON.parse(saved);
+                    if (cfg.droneId) selectedDroneId = cfg.droneId;
+                    if (cfg.mission) document.getElementById('drone-mission-select').value = cfg.mission;
+                    if (cfg.altitude) document.getElementById('range-altitude').value = cfg.altitude;
+                    if (cfg.speed) document.getElementById('range-speed').value = cfg.speed;
+                    if (cfg.overlap) document.getElementById('range-overlap').value = cfg.overlap;
+                } catch (e) {}
+            }
+
+            renderDroneCards();
+            window.selectDrone(selectedDroneId);
+
+            ['range-altitude', 'range-speed', 'range-overlap'].forEach(id => {
+                document.getElementById(id).addEventListener('input', updateTelemetryPreview);
+            });
+
+            document.getElementById('drone-preview-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const cfg = {
+                    droneId: document.getElementById('drone-model-select').value,
+                    parcel: document.getElementById('drone-parcel-select').value,
+                    mission: document.getElementById('drone-mission-select').value,
+                    altitude: document.getElementById('range-altitude').value,
+                    speed: document.getElementById('range-speed').value,
+                    overlap: document.getElementById('range-overlap').value,
+                    updatedAt: new Date().toISOString()
+                };
+                localStorage.setItem(`agrodrones_preview_${user.id}`, JSON.stringify(cfg));
+
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Pre-configuración Guardada',
+                        html: `<p class="mb-1">Tu perfil de misión aérea ha quedado registrado para el lanzamiento de <strong>AgroDrones</strong>.</p><span class="badge bg-warning text-dark mt-2">Próximamente disponible</span>`,
+                        confirmButtonColor: '#10b981'
+                    });
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', initDronesPage);
+    </script>
+</body>
+</html>
+

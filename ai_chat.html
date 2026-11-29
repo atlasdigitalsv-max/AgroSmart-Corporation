@@ -154,7 +154,7 @@
                     <p class="text-muted small mb-4">Selecciona la red neuronal que impulsará tus respuestas. Todos los modelos están cubiertos por tus planes Diamante y Esmeralda.</p>
                     <div class="form-group mb-4">
                         <label class="form-label fw-bold text-success">Selección de Arquitectura</label>
-                        <select id="model-select" class="form-control" style="background: rgba(0,0,0,0.2); color: var(--text-main); border: 1px solid var(--border-color);">
+                        <select id="model-select" class="form-select border" style="background: #ffffff; color: var(--text-main);">
                             <optgroup label="⚡ FAST (1-10)">
                                 <option value="openrouter/free">⚡ Automático (Evaluación Rápida)</option>
                                 <option value="openrouter/free">Gemini 2.5 Flash</option>
@@ -225,10 +225,14 @@
                     </div>
                     <div class="form-group mb-4">
                         <label class="form-label fw-bold text-success"><i class="bi bi-mic-fill me-1"></i>Voz de Jarvis (Inteligencia Madre)</label>
-                        <select id="jarvis-voice-select" class="form-control" style="background: rgba(0,0,0,0.2); color: var(--text-main); border: 1px solid var(--border-color);">
+                        <select id="jarvis-voice-select" class="form-select border" style="background: #ffffff; color: var(--text-main);">
                             <option value="0">Voz Predeterminada del Sistema</option>
                         </select>
-                        <small class="text-muted d-block mt-2">Jarvis utilizará el mismo motor G0DM0D3 seleccionado arriba para sus respuestas por voz.</small>
+                        <small class="text-muted d-block mt-2">Nota: El motor neural ElevenLabs AI está en mantenimiento hasta nuevo aviso; Jarvis opera con voz local del navegador.</small>
+                    </div>
+                    <div class="form-group mb-4">
+                        <label class="form-label fw-bold text-secondary small"><i class="bi bi-key me-1"></i>API Key OpenRouter (Opcional)</label>
+                        <input type="password" id="custom-openrouter-key" class="form-control border" placeholder="sk-or-v1-... (Opcional — usa motor agronómico local si está vacío)">
                     </div>
                     <button class="btn btn-agro-primary w-100" onclick="saveSettings()">Guardar Configuración</button>
                 </div>
@@ -255,23 +259,23 @@
                     return;
                 }
                 if (user.role !== 'global_owner') {
-                    const countries = await window.DB.getCountries();
-                    const country = countries.find(c => String(c.id) === String(user.country_id));
-                    const plan = country ? (country.plan || 'none').toLowerCase() : 'none';
+                    const plan = (window.DB && window.DB.getEffectiveUserPlan)
+                        ? await window.DB.getEffectiveUserPlan(user)
+                        : 'none';
                     
-                    if (!['diamante', 'esmeralda'].includes(plan)) {
+                    if (!['trial', 'diamante', 'esmeralda'].includes(plan)) {
                         if (typeof Swal !== 'undefined') {
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Acceso Denegado',
-                                text: 'Agro IA es una característica exclusiva de los planes Diamante y Esmeralda.',
+                                text: 'Agro IA está disponible con Prueba Gratis (7 días) y en los planes Diamante y Esmeralda.',
                                 confirmButtonColor: '#10b981',
                                 allowOutsideClick: false
                             }).then(() => {
                                 window.location.replace('dashboard.html');
                             });
                         } else {
-                            alert('Acceso Denegado. Exclusivo planes Diamante y Esmeralda.');
+                            alert('Acceso Denegado. Exclusivo Prueba Gratis, Diamante y Esmeralda.');
                             window.location.replace('dashboard.html');
                         }
                     }

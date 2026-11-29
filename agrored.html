@@ -387,6 +387,22 @@
                     </div>
                 </div>
 
+                <!-- Verified Agricultural & Climate Portals Strip -->
+                <div class="post-card mb-4" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(14, 165, 233, 0.08) 100%); border: 1px solid rgba(16, 185, 129, 0.25);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <span class="fw-bold small text-success text-uppercase" style="letter-spacing: 0.05em;"><i class="bi bi-patch-check-fill me-1"></i> Portales Oficiales Verificados (Agricultura y Clima)</span>
+                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill">6 Fuentes Directas</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="https://news.un.org/es/news/topic/climate-change" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-globe text-primary me-1"></i>ONU Clima ↗</a>
+                        <a href="https://www.fao.org/newsroom/es" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-tree text-success me-1"></i>FAO Agro ↗</a>
+                        <a href="https://wmo.int/es" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-cloud-sun text-info me-1"></i>OMM / WMO Clima ↗</a>
+                        <a href="https://iica.int/es" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-flower2 text-success me-1"></i>IICA Agricultura ↗</a>
+                        <a href="https://www.cgiar.org" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-flower1 text-success me-1"></i>CGIAR Ciencia Agro ↗</a>
+                        <a href="https://earthobservatory.nasa.gov/topic/agriculture" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-broadcast text-danger me-1"></i>NASA Agriculture ↗</a>
+                    </div>
+                </div>
+
                 <!-- Global News Banner -->
                 <div id="global-news-container"></div>
 
@@ -544,22 +560,22 @@
             await AuthObj.requireAuth();
             currentUser = await AuthObj.getCurrentUser();
             
-            // Plan Security Check for AgroRed
+            // Plan Security Check for AgroRed (soporta planes individuales, de país y Prueba Gratis)
             if (currentUser.role !== 'global_owner') {
-                const countries = await window.DB.getCountries();
-                const country = countries.find(c => String(c.id) === String(currentUser.country_id));
-                const plan = country ? (country.plan || 'none').toLowerCase() : 'none';
+                const plan = (window.DB && window.DB.getEffectiveUserPlan)
+                    ? await window.DB.getEffectiveUserPlan(currentUser)
+                    : 'none';
                 
-                if (!['platinium', 'diamante', 'esmeralda'].includes(plan)) {
+                if (!['trial', 'platinium', 'diamante', 'esmeralda'].includes(plan)) {
                     if (typeof Swal !== 'undefined') {
                         await Swal.fire({
                             icon: 'error',
                             title: 'Acceso Denegado',
-                            text: 'AgroRed es una característica exclusiva de los planes Platinium, Diamante y Esmeralda.',
+                            text: 'AgroRed está disponible desde Prueba Gratis (7 días) y planes Platinium, Diamante y Esmeralda.',
                             confirmButtonColor: '#10b981'
                         });
                     } else {
-                        alert('Acceso Denegado. Requiere plan Platinium o superior.');
+                        alert('Acceso Denegado. Requiere Prueba Gratis o plan Platinium o superior.');
                     }
                     window.location.replace('dashboard.html');
                     return;
@@ -604,22 +620,26 @@
             }
 
             let html = '';
-            news.forEach(n => {
+            const fallbackImgs = ['img/agro_weather_mockup_1781711248416.png', 'img/agro_dashboard_mockup_1781711235791.png', 'img/drone_agras.jpg', 'img/drone_multispectral.jpg'];
+            news.forEach((n, idx) => {
                 const isCritical = n.severity === 'critical';
                 const borderColor = isCritical ? 'border-danger' : 'border-info';
                 const icon = isCritical ? '<i class="bi bi-exclamation-triangle-fill text-danger me-2 animate__animated animate__flash animate__infinite"></i>' : '<i class="bi bi-globe-americas text-info me-2"></i>';
-                const shadow = isCritical ? 'box-shadow: 0 0 15px rgba(220,53,69,0.3);' : '';
+                const shadow = isCritical ? 'box-shadow: 0 0 15px rgba(220,53,69,0.22);' : '';
                 const timeAgo = new Date(n.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+                const localFallback = fallbackImgs[idx % fallbackImgs.length];
+                const sourceLink = n.source_url ? `<a href="${n.source_url}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success rounded-pill ms-auto px-3 py-1" style="font-size: 0.75rem;">Portal verificado <i class="bi bi-box-arrow-up-right ms-1"></i></a>` : '';
                 
                 html += `
                     <div class="post-card border-2 ${borderColor} mb-4" style="background: var(--card-bg); ${shadow}">
-                        <div class="d-flex align-items-center mb-2">
-                            <span class="badge ${isCritical ? 'bg-danger' : 'bg-info text-dark'} text-uppercase me-2" style="font-size: 0.7rem;">Noticia Ambiental Global</span>
-                            <small class="text-muted">${timeAgo} • ${escapeHTML(n.source)}</small>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge ${isCritical ? 'bg-danger' : 'bg-info text-dark'} text-uppercase" style="font-size: 0.7rem;">${isCritical ? 'Alerta AgroClimática' : 'Agricultura & Clima'}</span>
+                            <small class="text-muted">${timeAgo} • <strong>${escapeHTML(n.source)}</strong></small>
+                            ${sourceLink}
                         </div>
                         <h5 class="fw-bold text-main mt-2 mb-2">${icon}${escapeHTML(n.title)}</h5>
                         <p class="text-muted" style="font-size: 0.95rem;">${escapeHTML(n.content)}</p>
-                        ${n.image_url ? `<img src="${n.image_url}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: 12px;" class="mt-2" alt="News Image">` : ''}
+                        ${n.image_url ? `<img src="${n.image_url}" loading="lazy" onerror="this.onerror=null;this.src='${localFallback}';" style="width: 100%; height: 280px; object-fit: cover; border-radius: 14px;" class="mt-2" alt="${escapeHTML(n.title)}">` : ''}
                     </div>
                 `;
             });

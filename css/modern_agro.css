@@ -2712,7 +2712,68 @@ body {
     opacity: 1;
     transform: translateY(-50%) translateX(15px);
 }
-h t m l  
- b o d y  
-   t o u c h - a c t i o n :   m a n i p u l a t i o n ;    
- 
+
+html, body {
+    touch-action: manipulation;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+@keyframes jarvis-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ========================================================= */
+/* GLOBAL MINIMALIST UI & MICRO-INTERACTIONS ENHANCEMENT     */
+/* ========================================================= */
+.agro-card, .card, .detail-card, .admin-card, .crop-card, .moon-card, .contact-card, .plan-card, .support-card, .manual-card {
+    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+.navbar {
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.navbar-menu a {
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.navbar-menu a:hover {
+    transform: translateX(4px);
+}
+
+.navbar-menu a.active {
+    box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.35);
+}
+
+.btn, .btn-agro-primary, .btn-agro-outline, .btn-auth {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.btn:active, .btn-agro-primary:active, .btn-auth:active {
+    transform: scale(0.98);
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--agro-primary);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);
+}
+
+.table tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.badge {
+    letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

@@ -135,7 +135,6 @@
         }
     </style>
     <link rel="manifest" href="manifest.json">
-    <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="img/logo.png">
 </head>
 
@@ -454,9 +453,14 @@
 
             let crops = [];
             if (user) {
+                const effectivePlan = (window.DB && window.DB.getEffectiveUserPlan)
+                    ? await window.DB.getEffectiveUserPlan(user)
+                    : 'none';
+                const canUseDrones = user.role === 'global_owner' || effectivePlan === 'esmeralda';
                 heroActions.innerHTML = `
-                    <a href="crop_create.html" class="btn btn-light text-success fw-bold px-4 py-2 rounded-pill">Registrar Parcela</a>
-                    <a href="chat_list.html" class="btn btn-outline-light px-4 py-2 rounded-pill">Mensajería</a>
+                    <a href="crop_create.html" class="btn btn-light text-success fw-bold px-4 py-2 rounded-pill shadow-sm"><i class="bi bi-plus-circle me-1"></i> Registrar Parcela</a>
+                    <a href="agrored.html" class="btn btn-outline-light px-4 py-2 rounded-pill"><i class="bi bi-globe-americas me-1"></i> AgroRed</a>
+                    ${canUseDrones ? '<a href="drones.html" class="btn btn-dark text-white px-4 py-2 rounded-pill border border-light border-opacity-25 shadow-sm"><i class="bi bi-airplane-engines me-1" style="color: #34d399;"></i> AgroDrones <span class="badge bg-warning text-dark ms-1" style="font-size:10px;">Próx.</span></a>' : ''}
                 `;
                 authContent.style.display = 'block';
                 visitorInfo.style.display = 'none';
@@ -1008,8 +1012,11 @@
             if (['global_owner', 'ministry_admin', 'org_admin'].includes(user.role)) return;
             if (sessionStorage.getItem('plan_checked')) return;
 
-            const userPlan = user.plan && user.plan !== 'none' ? user.plan : null;
-            if (userPlan) {
+            const activeEffectivePlan = (window.DB && window.DB.getEffectiveUserPlan)
+                ? await window.DB.getEffectiveUserPlan(user)
+                : ((user.plan && user.plan !== 'none' && user.plan !== 'gratis') ? user.plan : 'none');
+
+            if (activeEffectivePlan && activeEffectivePlan !== 'none' && activeEffectivePlan !== 'gratis') {
                 sessionStorage.setItem('plan_checked', 'true');
                 return;
             }
@@ -1022,9 +1029,9 @@
                 if (countryPlan === 'none') {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Licencia Requerida',
-                        text: 'Para usar AgroSmart necesitas adquirir una licencia. No cuentas con un plan activo y tu país no tiene una Licencia Gubernamental.',
-                        confirmButtonText: 'Ver Planes y Licencias',
+                        title: 'Licencia o Prueba Gratis Requerida',
+                        text: 'Para usar AgroSmart necesitas activar tu Prueba Gratis de 7 días o adquirir un plan individual en Servicios.',
+                        confirmButtonText: 'Ir a Planes y Prueba Gratis',
                         allowOutsideClick: false,
                         allowEscapeKey: false
                     }).then(() => {

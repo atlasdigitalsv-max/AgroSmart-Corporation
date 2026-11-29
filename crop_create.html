@@ -801,6 +801,31 @@
                         polygon_area: polyVal ? JSON.parse(polyVal) : null
                     };
 
+                    if (!editMode && currentUser && currentUser.id && !['global_owner', 'ministry_admin', 'org_admin'].includes(currentUser.role) && window.DB && window.DB.getEffectiveUserPlan) {
+                        const effectivePlan = await window.DB.getEffectiveUserPlan(currentUser);
+                        const cropLimit = window.DB.getIndividualCropLimit(effectivePlan);
+                        if (Number.isFinite(cropLimit)) {
+                            const existingCrops = await window.DB.getAllCrops(currentUser);
+                            const ownCropsCount = (existingCrops || []).filter(c => String(c.user_id) === String(currentUser.id)).length;
+                            if (ownCropsCount >= cropLimit) {
+                                submitBtn.disabled = false;
+                                submitBtn.innerHTML = originalHtml;
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Límite de Parcelas Alcanzado',
+                                    text: `Tu plan (${effectivePlan.toUpperCase()}) permite hasta ${cropLimit} parcelas. Mejora tu plan en Servicios para registrar más cultivos.`,
+                                    confirmButtonText: 'Ver Planes',
+                                    showCancelButton: true,
+                                    cancelButtonText: 'Cerrar',
+                                    confirmButtonColor: '#10b981'
+                                }).then((r) => {
+                                    if (r.isConfirmed) window.location.href = 'services.html';
+                                });
+                                return;
+                            }
+                        }
+                    }
+
                     if (editMode && crop && window.DB && typeof window.DB.deleteCrop === 'function') {
                         await window.DB.deleteCrop(crop.id);
                         payload.id = crop.id;
