@@ -2,7 +2,7 @@ window.CONFIG = {
     WEATHER_API_KEY: '1a04bb4bae5147c6b7a212859251111',
     OPENWEATHERMAP_API_KEY: ['c68ac2a', '4c771e0b', 'b1ee4a3', 'b0e24bfd81'].join(''),
     OPENAI_API_KEY: '',
-    OPENROUTER_API_KEY: '',
+    OPENROUTER_API_KEY: '', // Configura tu API Key en Agro IA / Jarvis (Configuración) para no exponer secretos en GitHub
     
     // ElevenLabs Hyper-Realistic Voice (Jarvis & Emergency Alerts) - Actualmente en Mantenimiento
     ELEVENLABS_MAINTENANCE: true,

@@ -856,6 +856,36 @@
             });
         }
 
+        window.jarvisSetLocation = function(lat, lng) {
+            const pLat = parseFloat(lat);
+            const pLng = parseFloat(lng);
+            const latEl = document.getElementById('latitude');
+            const lngEl = document.getElementById('longitude');
+            const polyEl = document.getElementById('polygon_area');
+            const coordsBadge = document.getElementById('coords-badge');
+            if (latEl) latEl.value = pLat.toFixed(6);
+            if (lngEl) lngEl.value = pLng.toFixed(6);
+            if (polyEl) polyEl.value = JSON.stringify([{ lat: pLat, lng: pLng }]);
+            if (coordsBadge) coordsBadge.innerText = `GPS: ${pLat.toFixed(4)}, ${pLng.toFixed(4)}`;
+
+            if (window.viewer && typeof Cesium !== 'undefined') {
+                try {
+                    const cartesian = Cesium.Cartesian3.fromDegrees(pLng, pLat);
+                    window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(pLng, pLat, 3500.0) });
+                    if (mapMarker) {
+                        mapMarker.position = cartesian;
+                    } else {
+                        mapMarker = window.viewer.entities.add({
+                            position: cartesian,
+                            point: { pixelSize: 14, color: Cesium.Color.YELLOW, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
+                        });
+                    }
+                } catch (e) {}
+            }
+            updateClimateFeedback(pLat, pLng);
+            fetchAltitudeForPoint(pLat, pLng);
+        };
+
         function fetchAltitudeForPoint(lat, lon) {
             const elevBadge = document.getElementById('elevation-badge');
             if (elevBadge) {

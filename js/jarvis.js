@@ -18,9 +18,9 @@ class JarvisCore {
         
         // Defaults and saved configs
         this.language = localStorage.getItem('jarvis_language') || 'es-ES';
-        this.model = localStorage.getItem('jarvis_model') || 'google/gemini-2.0-flash-001';
-        if (this.model.includes('2.5-flash')) {
-            this.model = 'google/gemini-2.0-flash-001';
+        this.model = localStorage.getItem('jarvis_model') || 'openrouter/free';
+        if (this.model.includes('2.5-flash') || this.model.includes('2.0-flash-001') || this.model.includes('claude-3.5-haiku')) {
+            this.model = 'openrouter/free';
             localStorage.setItem('jarvis_model', this.model);
         }
         this.voiceIndex = parseInt(localStorage.getItem('jarvis_voice_index') || '0', 10);
@@ -45,8 +45,12 @@ class JarvisCore {
         const resumeSpeech = sessionStorage.getItem('jarvis_resume_speech');
         if (resumeSpeech) {
             sessionStorage.removeItem('jarvis_resume_speech');
-            setTimeout(() => this.speak(resumeSpeech), 800);
+            this.appendDrawerMsg('bot', resumeSpeech);
+            setTimeout(() => this.speak(resumeSpeech), 600);
         }
+
+        // Reanudar acciones agénticas pendientes tras navegación entre páginas
+        setTimeout(() => this.resumePendingAction(), 250);
     }
 
     async fetchUserName() {
@@ -61,6 +65,10 @@ class JarvisCore {
                     }
                     if (user.role) {
                         this.userRole = user.role;
+                    }
+                    const welcomeEl = document.querySelector('#jarvis-drawer-log .jarvis-msg-bot');
+                    if (welcomeEl && welcomeEl.textContent.startsWith('Hola Usuario')) {
+                        welcomeEl.innerHTML = `Hola ${this.userName}. Dime o escribe qué deseas hacer en AgroSmart (ej. <em>"Ver la luna en Panamá"</em> o <em>"Planta maíz en San Salvador"</em>).`;
                     }
                 }
             }
@@ -439,19 +447,128 @@ class JarvisCore {
         }
     }
 
+    async geocodePlace(place) {
+        const clean = (place || '').trim();
+        const norm = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const fallbacks = {
+            'panama': { lat: 8.9824, lng: -79.5199, label: 'Panamá' },
+            'ciudad de panama': { lat: 8.9824, lng: -79.5199, label: 'Ciudad de Panamá' },
+            'el salvador': { lat: 13.6929, lng: -89.2182, label: 'El Salvador' },
+            'san salvador': { lat: 13.6929, lng: -89.2182, label: 'San Salvador' },
+            'guatemala': { lat: 14.6349, lng: -90.5069, label: 'Guatemala' },
+            'honduras': { lat: 14.0723, lng: -87.1921, label: 'Honduras' },
+            'nicaragua': { lat: 12.1150, lng: -86.2362, label: 'Nicaragua' },
+            'costa rica': { lat: 9.9281, lng: -84.0907, label: 'Costa Rica' },
+            'mexico': { lat: 19.4326, lng: -99.1332, label: 'México' },
+            'colombia': { lat: 4.7110, lng: -74.0721, label: 'Colombia' },
+            'peru': { lat: -12.0464, lng: -77.0428, label: 'Perú' },
+            'ecuador': { lat: -0.1807, lng: -78.4678, label: 'Ecuador' },
+            'espana': { lat: 40.4168, lng: -3.7038, label: 'España' },
+            'estados unidos': { lat: 38.9072, lng: -77.0369, label: 'Estados Unidos' }
+        };
+
+        const exactMatch = Object.entries(fallbacks).find(([k]) => norm === k);
+        if (exactMatch) return exactMatch[1];
+
+        if (clean) {
+            try {
+                const controller = new AbortController();
+                const tId = setTimeout(() => controller.abort(), 2000);
+                const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(clean)}&limit=1`, { signal: controller.signal });
+                clearTimeout(tId);
+                if (r.ok) {
+                    const data = await r.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), label: clean };
+                    }
+                }
+            } catch (e) {}
+        }
+
+        for (const [k, coords] of Object.entries(fallbacks)) {
+            if (norm.includes(k)) return coords;
+        }
+        return { lat: 13.6929, lng: -89.2182, label: clean || 'Tu Ubicación' };
+    }
+
+    parseTagParams(attrStr) {
+        const params = {};
+        const regex = /(\w+)\s*=\s*"([^"]*)"/g;
+        let m;
+        while ((m = regex.exec(attrStr || '')) !== null) {
+            params[m[1].toLowerCase()] = m[2];
+        }
+        return params;
+    }
+
+    extractPlaceFromText(rawText) {
+        const m = (rawText || '').match(/\b(?:en|de|para)\s+([A-ZÁÉÍÓÚÑa-záéíóúñ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{1,28}?)(?:\s+(?:y|para|con|hoy|mañana)|[.,?!]|$)/i);
+        if (!m) return '';
+        const candidate = m[1].trim();
+        const stopWords = ['el mapa', 'la plataforma', 'el sistema', 'agrosmart', 'tiempo real', 'mi finca'];
+        if (stopWords.includes(candidate.toLowerCase())) return '';
+        return candidate;
+    }
+
+    extractCropFromText(rawText) {
+        const norm = (rawText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (window.CROP_CATALOG) {
+            const match = Object.values(window.CROP_CATALOG).find(c => {
+                const cn = (c.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                const base = cn.split('(')[0].trim();
+                return (cn && norm.includes(cn)) || (base && base.length >= 3 && norm.includes(base));
+            });
+            if (match) return match.name;
+        }
+        const common = ['maiz', 'cafe', 'frijol', 'tomate', 'arroz', 'cacao', 'aguacate', 'papa', 'cebolla', 'chile', 'platano', 'trigo', 'sorgo', 'sandia'];
+        const found = common.find(c => norm.includes(c));
+        return found ? (found.charAt(0).toUpperCase() + found.slice(1)) : 'Maíz';
+    }
+
     handleLocalIntent(rawText) {
         const t = (rawText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
         if (t.includes('adios') || t.includes('apagate') || t.includes('eso es todo') || t.includes('chao') || t.includes('descansa')) {
             return `Hasta pronto, ${this.userName}. Quedo en espera. [SLEEP]`;
         }
+        if (t.includes('cerrar sesion') || t.includes('salir de la cuenta')) {
+            return `Cerrando tu sesión de forma segura. [LOGOUT]`;
+        }
+        if (t.includes('luna') || t.includes('lunar')) {
+            const place = this.extractPlaceFromText(rawText) || 'El Salvador';
+            return `Consultando el ciclo lunar en ${place}. [MOON_ANALYZE: location="${place}"]`;
+        }
+        if (t.includes('planta') || t.includes('siembra') || t.includes('sembrar') || t.includes('registra un cultivo') || t.includes('registrar cultivo') || t.includes('crea un cultivo')) {
+            const cropName = this.extractCropFromText(rawText);
+            const place = this.extractPlaceFromText(rawText);
+            return `Registrando tu parcela de ${cropName}${place ? ' en ' + place : ''}. [PLANT_CROP: name="${cropName}" location="${place}" submit="true"]`;
+        }
+        if (t.includes('clima') || t.includes('temperatura') || t.includes('lluvia') || t.includes('pronostico')) {
+            const place = this.extractPlaceFromText(rawText) || 'El Salvador';
+            return `Consultando el clima en ${place}. [QUERY_WEATHER: location="${place}"]`;
+        }
+        if (t.includes('mis cultivos') || t.includes('que cultivos tengo') || t.includes('cuantos cultivos')) {
+            return `Revisando tus cultivos registrados. [QUERY_CROPS]`;
+        }
+        if (t.includes('tareas') || t.includes('pendientes') || t.includes('actividades') || t.includes('recordatorios')) {
+            return `Consultando tus actividades agrícolas pendientes. [QUERY_TASKS]`;
+        }
+        if (t.includes('capa ') || t.includes('ndvi') || t.includes('radar') || t.includes('terremotos') || t.includes('incendios')) {
+            const layerMap = { 'ndvi': 'ndvi', 'radar': 'radar', 'lluvia': 'precip', 'nubes': 'clouds', 'humedad': 'soil', 'temperatura': 'temp', 'terremoto': 'earthquakes', 'incendio': 'fires', 'relieve': 'topo' };
+            const foundLayer = Object.keys(layerMap).find(k => t.includes(k)) || 'ndvi';
+            return `Activando capa satelital ${layerMap[foundLayer]}. [MAP_ACTION: action="layer" layer="${layerMap[foundLayer]}"]`;
+        }
+        if (t.includes('publica en agrored') || t.includes('publicar en agrored')) {
+            const body = rawText.replace(/.*publica(?:r)? en agrored\s*:?\s*/i, '').trim() || 'Actualización de campo desde AgroSmart.';
+            return `Publicando tu mensaje en AgroRed. [POST_AGRORED: text="${body.replace(/"/g, '')}"]`;
+        }
         if (t.includes('ubica') || t.includes('ubicacion') || t.includes('gps') || t.includes('donde estoy')) {
             return `Localizando tu posición en el satélite ahora mismo. [LOCATE_MAP]`;
         }
         if (t.includes('dron') || t.includes('drone') || t.includes('agrodrones')) {
-            return `Abriendo el apartado exclusivo AgroDrones del Plan Esmeralda. [NAVIGATE:drones.html]`;
+            return `Abriendo AgroDrones del Plan Esmeralda. [NAVIGATE:drones.html]`;
         }
-        if (t.includes('eleven') || t.includes('voz')) {
+        if (t.includes('eleven') || t.includes('voz neural')) {
             return `El motor ElevenLabs se encuentra en mantenimiento hasta nuevo aviso. Estoy operando con la voz nativa del sistema sin interrupciones.`;
         }
         if (t.includes('inicio') || t.includes('dashboard') || t.includes('panel')) {
@@ -460,11 +577,8 @@ class JarvisCore {
         if (t.includes('catalogo')) {
             return `Abriendo el catálogo de cultivos. [NAVIGATE:catalog.html]`;
         }
-        if (t.includes('registrar') || t.includes('nuevo cultivo') || t.includes('sembrar')) {
+        if (t.includes('registrar') || t.includes('nueva parcela')) {
             return `Abriendo el registro de parcelas. [NAVIGATE:crop_create.html]`;
-        }
-        if (t.includes('luna') || t.includes('lunar')) {
-            return `Abriendo el calendario lunar agrícola. [NAVIGATE:moon_calendar.html]`;
         }
         if (t.includes('agrored') || t.includes('red social')) {
             return `Abriendo AgroRed. [NAVIGATE:agrored.html]`;
@@ -478,53 +592,259 @@ class JarvisCore {
         if (t.includes('soporte') || t.includes('ayuda')) {
             return `Abriendo soporte técnico. [NAVIGATE:soporte.html]`;
         }
-        return `Hola ${this.userName}, soy Jarvis de AgroSmart. Puedo llevarte al panel, catálogo, calendario lunar, AgroRed, Agro IA o al nuevo módulo AgroDrones.`;
+        if (t.includes('admin')) {
+            return `Abriendo el panel de administración. [NAVIGATE:admin_panel.html]`;
+        }
+        return `Hola ${this.userName}, soy Jarvis. Puedo analizar la luna en cualquier país, plantar cultivos en tu finca, consultar el clima, revisar tus parcelas o navegar a cualquier apartado.`;
+    }
+
+    async executeMoonAnalyze(params) {
+        const location = params.location || 'El Salvador';
+        const dateStr = params.date || new Date().toISOString().split('T')[0];
+        const currentBase = window.location.pathname.split('/').pop() || 'index.html';
+
+        if (currentBase !== 'moon_calendar.html') {
+            sessionStorage.setItem('jarvis_pending_action', JSON.stringify({ type: 'MOON_ANALYZE', location, date: dateStr }));
+            this.speakAndLog(`Abriendo el calendario lunar para consultar ${location}.`, false);
+            setTimeout(() => { window.location.href = 'moon_calendar.html'; }, 600);
+            return true;
+        }
+
+        const coords = await this.geocodePlace(location);
+        for (let i = 0; i < 20 && typeof window.jarvisAnalyzeMoonLocation !== 'function'; i++) {
+            await new Promise(r => setTimeout(r, 200));
+        }
+        if (typeof window.jarvisAnalyzeMoonLocation === 'function') {
+            const res = await window.jarvisAnalyzeMoonLocation(coords.lat, coords.lng, dateStr, coords.label);
+            const spoken = `En ${coords.label}, la fase lunar actual es ${res.phase} con ${res.illumination} por ciento de iluminación. Amanecer a las ${res.sunrise} y atardecer a las ${res.sunset}. Recomendación agrícola: ${res.advice}`;
+            this.chatHistory.push({ role: 'assistant', content: spoken });
+            sessionStorage.setItem('jarvis_history', JSON.stringify(this.chatHistory));
+            this.speakAndLog(spoken, true);
+            return true;
+        }
+        return false;
+    }
+
+    async executePlantCrop(params) {
+        const cropName = params.name || 'Maíz';
+        const location = params.location || '';
+        const dateStr = params.date || new Date().toISOString().split('T')[0];
+        const description = params.description || `Parcela de ${cropName} registrada por Jarvis${location ? ' en ' + location : ''}.`;
+        const shouldSubmit = params.submit !== 'false';
+        const currentBase = window.location.pathname.split('/').pop() || 'index.html';
+
+        if (currentBase !== 'crop_create.html') {
+            sessionStorage.setItem('jarvis_pending_action', JSON.stringify({
+                type: 'PLANT_CROP', name: cropName, location, date: dateStr, description, submit: shouldSubmit
+            }));
+            this.speakAndLog(`Yendo a registrar tu cultivo de ${cropName}${location ? ' en ' + location : ''}.`, false);
+            setTimeout(() => { window.location.href = 'crop_create.html'; }, 600);
+            return true;
+        }
+
+        const nameEl = document.getElementById('name');
+        const descEl = document.getElementById('description');
+        const dateEl = document.getElementById('sowing_date');
+        if (nameEl) {
+            nameEl.value = cropName;
+            nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+            if (typeof selectFromCatalog === 'function' && window.CROP_CATALOG) {
+                const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                const target = norm(cropName);
+                const matchKey = Object.keys(window.CROP_CATALOG).find(k => {
+                    const cn = norm(window.CROP_CATALOG[k].name);
+                    return cn === target || cn.includes(target) || target.includes(cn.split('(')[0].trim());
+                });
+                if (matchKey) selectFromCatalog(window.CROP_CATALOG[matchKey]);
+            }
+        }
+        if (descEl) descEl.value = description;
+        if (dateEl) dateEl.value = dateStr;
+
+        if (location) {
+            const coords = await this.geocodePlace(location);
+            if (typeof window.jarvisSetLocation === 'function') {
+                window.jarvisSetLocation(coords.lat, coords.lng);
+            } else {
+                const latEl = document.getElementById('latitude');
+                const lngEl = document.getElementById('longitude');
+                if (latEl) latEl.value = coords.lat.toFixed(6);
+                if (lngEl) lngEl.value = coords.lng.toFixed(6);
+            }
+        }
+
+        if (shouldSubmit) {
+            await new Promise(r => setTimeout(r, 350));
+            const form = document.getElementById('crop-form');
+            if (form) {
+                sessionStorage.setItem('jarvis_resume_speech', `Listo ${this.userName}, he plantado y guardado tu cultivo de ${cropName}${location ? ' en ' + location : ''} con su plan de abonado.`);
+                form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                return true;
+            }
+        }
+        this.speakAndLog(`He completado los datos de ${cropName}.`, true);
+        return true;
+    }
+
+    async executeQueryWeather(params) {
+        const location = params.location || 'El Salvador';
+        const coords = await this.geocodePlace(location);
+        try {
+            const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+            const data = await res.json();
+            if (data && data.current) {
+                const c = data.current;
+                const maxT = data.daily?.temperature_2m_max?.[0] ?? c.temperature_2m;
+                const minT = data.daily?.temperature_2m_min?.[0] ?? c.temperature_2m;
+                const msg = `El clima en ${coords.label} está a ${Math.round(c.temperature_2m)} grados, con ${Math.round(c.relative_humidity_2m)} por ciento de humedad, viento de ${Math.round(c.wind_speed_10m)} kilómetros por hora y temperaturas entre ${Math.round(minT)} y ${Math.round(maxT)} grados.`;
+                this.chatHistory.push({ role: 'assistant', content: msg });
+                sessionStorage.setItem('jarvis_history', JSON.stringify(this.chatHistory));
+                this.speakAndLog(msg, true);
+                return true;
+            }
+        } catch (e) {}
+        this.speakAndLog(`No pude obtener el clima de ${coords.label} en este instante.`, true);
+        return true;
+    }
+
+    async executeQueryCrops() {
+        try {
+            const user = typeof AuthObj !== 'undefined' ? await AuthObj.getCurrentUser() : null;
+            const crops = user && window.DB ? await window.DB.getAllCrops(user) : [];
+            let msg;
+            if (!crops || crops.length === 0) {
+                msg = `Aún no tienes cultivos registrados en tu finca. Si quieres, dime "planta maíz" y lo registro por ti.`;
+            } else {
+                const sample = crops.slice(0, 5).map(c => c.name).join(', ');
+                msg = `Tienes ${crops.length} parcelas registradas, incluyendo: ${sample}.`;
+            }
+            this.chatHistory.push({ role: 'assistant', content: msg });
+            sessionStorage.setItem('jarvis_history', JSON.stringify(this.chatHistory));
+            this.speakAndLog(msg, true);
+        } catch (e) {
+            this.speakAndLog(`No pude consultar tus cultivos en este momento.`, true);
+        }
+        return true;
+    }
+
+    async executeQueryTasks() {
+        try {
+            const user = typeof AuthObj !== 'undefined' ? await AuthObj.getCurrentUser() : null;
+            const acts = user && window.DB && window.DB.getCropActivitiesByUser ? await window.DB.getCropActivitiesByUser(user.id) : [];
+            const pending = (acts || []).filter(a => a.status === 'pendiente' || a.status === 'reprogramado');
+            let msg;
+            if (pending.length === 0) {
+                msg = `No tienes actividades agrícolas pendientes por ahora.`;
+            } else {
+                const next = pending[0];
+                msg = `Tienes ${pending.length} actividades pendientes. La próxima es ${next.activity_type || 'cuidado agrícola'} programada para el ${next.scheduled_date || 'próximo ciclo'}.`;
+            }
+            this.chatHistory.push({ role: 'assistant', content: msg });
+            sessionStorage.setItem('jarvis_history', JSON.stringify(this.chatHistory));
+            this.speakAndLog(msg, true);
+        } catch (e) {
+            this.speakAndLog(`No pude leer tus recordatorios pendientes.`, true);
+        }
+        return true;
+    }
+
+    async executeMapAction(params) {
+        const currentBase = window.location.pathname.split('/').pop() || 'index.html';
+        if (currentBase !== 'dashboard.html') {
+            sessionStorage.setItem('jarvis_pending_action', JSON.stringify({ type: 'MAP_ACTION', ...params }));
+            this.speakAndLog(`Abriendo el monitor satelital para ejecutar esa acción.`, false);
+            setTimeout(() => { window.location.href = 'dashboard.html'; }, 600);
+            return true;
+        }
+        if (params.action === 'layer' && params.layer) {
+            const btn = document.querySelector(`.windy-layer-btn[data-layer="${params.layer}"]`);
+            if (btn) btn.click();
+            this.speakAndLog(`Capa satelital ${params.layer} actualizada en el mapa 3D.`, true);
+            return true;
+        }
+        if (params.action === 'search' && params.query) {
+            const coords = await this.geocodePlace(params.query);
+            if (window.viewer && typeof Cesium !== 'undefined') {
+                window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(coords.lng, coords.lat, 12000.0) });
+            }
+            this.speakAndLog(`Enfocando el satélite sobre ${coords.label}.`, true);
+            return true;
+        }
+        if (typeof window.geolocateMe === 'function') window.geolocateMe();
+        this.speakAndLog(`Ubicándote en el satélite.`, true);
+        return true;
+    }
+
+    async executePostAgroRed(params) {
+        const text = (params.text || '').trim();
+        if (!text) return false;
+        const user = typeof AuthObj !== 'undefined' ? await AuthObj.getCurrentUser() : null;
+        if (user && window.DB && window.DB.createPost) {
+            await window.DB.createPost(user.id, text, null);
+            const currentBase = window.location.pathname.split('/').pop() || 'index.html';
+            if (currentBase === 'agrored.html' && typeof loadFeed === 'function') {
+                await loadFeed();
+            }
+            this.speakAndLog(`Publicación enviada a AgroRed correctamente.`, true);
+            return true;
+        }
+        return false;
+    }
+
+    async resumePendingAction() {
+        const raw = sessionStorage.getItem('jarvis_pending_action');
+        if (!raw) return;
+        sessionStorage.removeItem('jarvis_pending_action');
+        try {
+            const action = JSON.parse(raw);
+            if (action.type === 'MOON_ANALYZE') await this.executeMoonAnalyze(action);
+            else if (action.type === 'PLANT_CROP') await this.executePlantCrop(action);
+            else if (action.type === 'MAP_ACTION') await this.executeMapAction(action);
+            else if (action.type === 'POST_AGRORED') await this.executePostAgroRed(action);
+        } catch (e) {}
+    }
+
+    speakAndLog(spokenText, resumeListeningAfter = true) {
+        this.appendDrawerMsg('bot', spokenText);
+        this.speak(spokenText, resumeListeningAfter);
     }
 
     async processWithLLM(text) {
         const pageInfo = this.getPageContext();
+        const todayIso = new Date().toISOString().split('T')[0];
 
-        const systemPrompt = `Eres Jarvis, la Inteligencia Madre de AgroSmart Global, un sistema súper avanzado de agricultura de precisión, análisis satelital y gestión agronómica integral.
-El equipo creador de AgroSmart (Agencia Atlas Digital) está conformado por 5 integrantes: Kevin Antonio (Toño), Bryan Carranza, Neftaly Fuentes, Adaly Campos y Omar Ventura. Reconoces a todos como tus creadores absolutos.
-NOTA DE MANTENIMIENTO: El servicio de voz neuronal ElevenLabs AI está actualmente EN MANTENIMIENTO hasta nuevo aviso; mientras tanto operas de manera estable con el motor de voz del navegador. Si el usuario pregunta por ElevenLabs, infórmale amablemente que está en mantenimiento hasta nuevo aviso.
-El usuario se llama: ${this.userName}. Su rol: ${this.userRole}. Dirígete a él de forma natural.
+        const systemPrompt = `Eres Jarvis, el agente autónomo central de AgroSmart Global. Puedes EJECUTAR acciones reales en toda la plataforma.
+Equipo creador (Agencia Atlas Digital): Kevin Antonio (Toño), Bryan Carranza, Neftaly Fuentes, Adaly Campos y Omar Ventura.
+NOTA DE MANTENIMIENTO: ElevenLabs AI está EN MANTENIMIENTO hasta nuevo aviso; operas con voz nativa del navegador.
+Usuario: ${this.userName} (${this.userRole}). Fecha actual: ${todayIso}. Idioma obligatorio: ${this.language}.
 
-IMPORTANTE SOBRE EL IDIOMA: El usuario ha configurado el reconocimiento de voz en el idioma con código: ${this.language}. DEBES entender y responder ABSOLUTAMENTE TODO en ese idioma. Si es en-US, habla fluidamente en Inglés. Si es es-ES, en Español. Si es fr-FR, en Francés. Nunca mezcles idiomas, responde en el idioma solicitado.
-
-CONOCIMIENTO OMNIPOTENTE DE AGROSMART:
-Eres capaz de gestionar parcelas, revisar clima en tiempo real, analizar satélites (NDVI, humedad, temperatura, lluvia, nieve, alertas sísmicas) usando NASA y OpenWeatherMap, generar calendarios lunares agrícolas, calcular planes de abonado/fertilización, manejar perfiles de usuarios (Campesinos, Agrónomos, Dueños), supervisar el próximo módulo AgroDrones (Plan Esmeralda) y conectar a los agricultores en la red social AgroRed. NUNCA digas que no sabes o no puedes hacer algo dentro de AgroSmart.
-
-VISIÓN EN PANTALLA (Contexto actual):
+VISIÓN ACTUAL EN PANTALLA:
 """
 ${pageInfo}
 """
 
-SMART ROUTING Y COMANDOS: Tienes la capacidad de realizar acciones en el sistema usando etiquetas ocultas. Debes incluirlas OBLIGATORIAMENTE en tu respuesta cuando el usuario te pida realizar alguna de estas acciones:
-1. NAVEGACIÓN [NAVIGATE:ruta]: Para ir a otro apartado. Rutas soportadas:
-- dashboard.html (Inicio, Panel, Mapa Satelital principal)
-- drones.html (AgroDrones, Drones programables - Plan Esmeralda)
-- catalog.html (Catálogo)
-- crop_create.html (Registrar, plantar parcela)
-- moon_calendar.html (Calendario Lunar)
-- agrored.html (AgroRed, red social interna)
-- plan_dashboard.html (Mi Plan)
-- ai_chat.html (Agro IA, Chat avanzado)
-- admin_panel.html (Administración)
-- services.html (Servicios, Planes de suscripción)
-- about.html (Nosotros)
-- soporte.html (Soporte)
-- contact.html (Contacto)
-- index.html (Salir, cerrar sesión)
+ACCIONES AGÉNTICAS EJECUTABLES (INCLUYE LA ETIQUETA EXACTA EN TU RESPUESTA CUANDO EL USUARIO PIDA HACER ALGO):
+1. VER LUNA EN CUALQUIER LUGAR (navega, geocodifica, calcula fase lunar y la lee):
+   [MOON_ANALYZE: location="Panamá" date="${todayIso}"]
+2. PLANTAR / REGISTRAR CULTIVO COMPLETO (navega, llena formulario, ubica en mapa y guarda):
+   [PLANT_CROP: name="Maíz" description="Sembradío de maíz" location="Panamá" date="${todayIso}" submit="true"]
+3. CONSULTAR CLIMA REAL EN VIVO DE CUALQUIER LUGAR:
+   [QUERY_WEATHER: location="Panamá"]
+4. CONSULTAR CULTIVOS O TAREAS DEL USUARIO:
+   [QUERY_CROPS] o [QUERY_TASKS]
+5. MAPA 3D / CAPAS SATELITALES (radar, precip, clouds, ndvi, soil, temp, earthquakes, fires, topo):
+   [MAP_ACTION: action="layer" layer="ndvi"] o [MAP_ACTION: action="search" query="Panamá"] o [LOCATE_MAP]
+6. PUBLICAR EN AGRORED:
+   [POST_AGRORED: text="Texto de la publicación"]
+7. NAVEGAR A CUALQUIER APARTADO [NAVIGATE:ruta]:
+   dashboard.html, drones.html, catalog.html, crop_create.html, moon_calendar.html, agrored.html, plan_dashboard.html, ai_chat.html, admin_panel.html, global_performance.html, services.html, about.html, soporte.html, manual_usuario.html, contact.html
+8. CERRAR SESIÓN [LOGOUT] o DESPEDIDA [SLEEP].
 
-2. AUTO-LLENADO DE FORMULARIOS [SET_FIELD: id="valor"]: Útil en crop_create.html (Registrar). Ejemplo: [SET_FIELD: name="Maíz"] [SET_FIELD: description="Sembradío norte"] [SET_FIELD: sowing_date="2026-07-04"].
+REGLAS:
+- Sé breve y directo (1-2 frases en texto plano, SIN markdown ni asteriscos).
+- Si el usuario pide hacer una acción (ver luna en X, plantar cultivo Y, clima en Z, consultar cultivos), emite SIEMPRE la etiqueta correspondiente.`;
 
-3. LOCALIZACIÓN GPS [LOCATE_MAP]: Úsalo EXCLUSIVAMENTE cuando el usuario pida localizarse en el mapa o buscar su ubicación GPS actual en el satélite. Ejemplo de respuesta: "Te estoy localizando en el mapa ahora mismo. [LOCATE_MAP]"
-
-CONVERSACIÓN CONTINUA Y DESPEDIDA:
-1. Responde SIEMPRE de forma ultra-rápida, directa y breve (máximo 1 o 2 frases rápidas). No analices de más ni des explicaciones largas.
-2. Si el usuario se despide (ej. "eso es todo", "adiós", "apágate", "goodbye"), despídete respetuosamente y añade OBLIGATORIAMENTE la palabra oculta [SLEEP] al final de tu respuesta para apagar tu módulo de voz.
-3. IMPORTANTE: Tu respuesta será leída por un sintetizador de voz. NUNCA uses formato Markdown, ni asteriscos (**), ni guiones, ni numerales (#), ni corchetes que no sean tus etiquetas de sistema. Responde exclusivamente en texto plano, natural y conversacional, en el idioma ${this.language}.`;
-
+        this.appendDrawerMsg('user', text);
         this.chatHistory.push({ role: "user", content: text });
         if (this.chatHistory.length > 6) {
             this.chatHistory = this.chatHistory.slice(this.chatHistory.length - 6);
@@ -537,17 +857,18 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
             // 1. Primer intento: OpenRouter sólo si existe clave válida configurada
             const activeOpenRouterKey = this.openRouterKey || localStorage.getItem('agrosmart_custom_openrouter_key') || '';
             if (activeOpenRouterKey.trim() !== '') {
-                const modelsToTry = [
+                const modelsToTry = [...new Set([
                     this.model,
-                    "google/gemini-2.0-flash-001",
-                    "openai/gpt-4o-mini"
-                ];
+                    'openrouter/free',
+                    'nvidia/nemotron-3.5-lightning:free',
+                    'openai/gpt-4o-mini'
+                ])];
 
                 for (const tryModel of modelsToTry) {
                     if (aiText) break;
                     try {
                         const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 2800);
+                        const timeoutId = setTimeout(() => controller.abort(), 4500);
                         
                         const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                             method: "POST",
@@ -563,8 +884,8 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                                     { role: "system", content: systemPrompt },
                                     ...this.chatHistory
                                 ],
-                                max_tokens: 75,
-                                temperature: 0.4
+                                max_tokens: 140,
+                                temperature: 0.3
                             }),
                             signal: controller.signal
                         });
@@ -575,6 +896,8 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                             if (data.choices && data.choices.length > 0) {
                                 aiText = data.choices[0].message.content;
                             }
+                        } else if (response.status === 401) {
+                            break;
                         }
                     } catch (e) {}
                 }
@@ -598,8 +921,8 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                                 { role: "system", content: systemPrompt },
                                 ...this.chatHistory
                             ],
-                            max_tokens: 75,
-                            temperature: 0.4
+                            max_tokens: 140,
+                            temperature: 0.3
                         }),
                         signal: controller.signal
                     });
@@ -614,12 +937,66 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 } catch (e) {}
             }
 
-            // 3. Motor local inteligente (0 errores de red / consola)
+            // 3. Motor local determinista de respaldo (si falla red o clave)
             if (!aiText) {
                 aiText = this.handleLocalIntent(text);
             }
 
+            // Seguridad agéntica: si el LLM olvidó emitir la etiqueta para una petición explícita de Luna/Plantar, inyectar la etiqueta local
+            if (!/\[(MOON_ANALYZE|PLANT_CROP|QUERY_WEATHER|QUERY_CROPS|QUERY_TASKS|MAP_ACTION|POST_AGRORED|NAVIGATE|LOCATE_MAP|LOGOUT|SLEEP)/.test(aiText)) {
+                const localCheck = this.handleLocalIntent(text);
+                if (/\[(MOON_ANALYZE|PLANT_CROP|QUERY_WEATHER|QUERY_CROPS|QUERY_TASKS|MAP_ACTION|POST_AGRORED|LOGOUT)/.test(localCheck)) {
+                    aiText = localCheck;
+                }
+            }
+
             if (aiText) {
+                const moonMatch = aiText.match(/\[MOON_ANALYZE:([^\]]*)\]/);
+                if (moonMatch) {
+                    const params = this.parseTagParams(moonMatch[1]);
+                    if (await this.executeMoonAnalyze(params)) return;
+                }
+
+                const plantMatch = aiText.match(/\[PLANT_CROP:([^\]]*)\]/);
+                if (plantMatch) {
+                    const params = this.parseTagParams(plantMatch[1]);
+                    if (await this.executePlantCrop(params)) return;
+                }
+
+                const weatherMatch = aiText.match(/\[QUERY_WEATHER:([^\]]*)\]/);
+                if (weatherMatch) {
+                    const params = this.parseTagParams(weatherMatch[1]);
+                    await this.executeQueryWeather(params);
+                    return;
+                }
+
+                if (aiText.includes('[QUERY_CROPS]')) {
+                    await this.executeQueryCrops();
+                    return;
+                }
+
+                if (aiText.includes('[QUERY_TASKS]')) {
+                    await this.executeQueryTasks();
+                    return;
+                }
+
+                const mapMatch = aiText.match(/\[MAP_ACTION:([^\]]*)\]/);
+                if (mapMatch) {
+                    const params = this.parseTagParams(mapMatch[1]);
+                    if (await this.executeMapAction(params)) return;
+                }
+
+                const postMatch = aiText.match(/\[POST_AGRORED:([^\]]*)\]/);
+                if (postMatch) {
+                    const params = this.parseTagParams(postMatch[1]);
+                    if (await this.executePostAgroRed(params)) return;
+                }
+
+                if (aiText.includes('[LOGOUT]') && typeof AuthObj !== 'undefined' && AuthObj.logout) {
+                    this.speakAndLog('Cerrando sesión.', false);
+                    setTimeout(() => AuthObj.logout(), 700);
+                    return;
+                }
                 
                 // Parse SET_FIELD commands
                 const fieldRegex = /\[SET_FIELD:\s*([^=]+)="([^"]+)"\]/g;
@@ -708,100 +1085,167 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 sessionStorage.setItem('jarvis_history', JSON.stringify(this.chatHistory));
                 
                 // Limpiar Markdown u otros símbolos extraños antes de hablar para evitar que lea "asterisco"
-                const spokenText = aiText.replace(/[*_#`~]/g, '');
-                this.speak(spokenText);
+                const spokenText = aiText.replace(/\[[A-Z_]+[^\]]*\]/g, '').replace(/[*_#`~]/g, '').trim();
+                this.speakAndLog(spokenText || 'Listo.');
             } else {
-                this.speak("No pude procesar eso.");
+                this.speakAndLog("No pude procesar eso.");
             }
         } catch (error) {
-            this.speak("Error en la matriz de conexión.");
+            this.speakAndLog("Error en la matriz de conexión.");
         }
     }
 
     goodbyeAndSleep() {
         this.stopAudio();
-        try { this.recognition.stop(); } catch(e){}
-        
-        this.updateWidgetState('processing');
-        const textObj = document.querySelector('#jarvis-siri-widget .siri-text');
-        if (textObj) textObj.textContent = 'Desconectando...';
-        
-        // Decir despedida con voz oficial y luego dormir
-        this.speak("Hasta pronto, Kevin. Quedo en espera.");
-        
-        setTimeout(() => {
-            this.stop();
-            this.setAwakeState(false);
-            this.updateWidgetState('idle');
-        }, 2800);
+        try { if (this.recognition) this.recognition.stop(); } catch(e){}
+        this.toggleDrawer(false);
+        this.setAwakeState(false);
+        this.updateWidgetState('idle');
     }
 
     createWidget() {
+        if (document.getElementById('jarvis-siri-widget')) return;
+
         const widget = document.createElement('div');
         widget.id = 'jarvis-siri-widget';
-        widget.className = 'jarvis-siri-widget hidden ai-floating-orb'; // Hidden by default, uses AI Orb style
+        widget.className = 'jarvis-orb-shell';
+        widget.title = 'Jarvis — Asistente Ejecutivo AgroSmart';
         widget.innerHTML = `
-            <div class="siri-wave-container" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
-                <i class="bi bi-robot siri-icon" style="font-size: 32px;"></i>
+            <div class="jarvis-core-dot">
+                <i class="bi bi-soundwave"></i>
             </div>
-            <div class="siri-text" style="position: absolute; bottom: -25px; font-size: 12px; font-weight: bold; background: rgba(0,0,0,0.7); padding: 2px 8px; border-radius: 10px; display: none;">Escuchando...</div>
-            <button id="jarvis-mute-btn" class="btn rounded-circle position-absolute shadow d-flex align-items-center justify-content-center" style="top: -6px; left: -6px; width: 26px; height: 26px; padding: 0; display: none; z-index: 101; border: 2px solid white; background: #f59e0b; color: white;" title="Interrumpir voz y seguir hablando"><i class="bi bi-stop-fill" style="font-size: 14px;"></i></button>
-            <button id="jarvis-power-btn" class="btn rounded-circle position-absolute shadow d-flex align-items-center justify-content-center" style="top: -6px; right: -6px; width: 26px; height: 26px; padding: 0; z-index: 101; border: 2px solid white; background: #ef4444; color: white; display: none;" title="Despedirse y Cerrar Jarvis"><i class="bi bi-power" style="font-size: 14px;"></i></button>
+            <span class="jarvis-status-label">Jarvis</span>
+            <div class="jarvis-inline-controls">
+                <button id="jarvis-mute-btn" class="jarvis-pill-btn warn" style="display: none;" title="Silenciar voz"><i class="bi bi-stop-fill"></i></button>
+                <button id="jarvis-settings-btn" class="jarvis-pill-btn" title="Ajustes de Jarvis"><i class="bi bi-sliders"></i></button>
+                <button id="jarvis-power-btn" class="jarvis-pill-btn danger" title="Minimizar"><i class="bi bi-x-lg"></i></button>
+            </div>
         `;
-        
         document.body.appendChild(widget);
 
-        const muteBtn = document.getElementById('jarvis-mute-btn');
-        if (muteBtn) {
-            muteBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (this.isSpeaking) {
-                    this.stopAudio();
-                    this.updateWidgetState('listening');
-                    this.start();
-                }
-            });
-        }
+        const drawer = document.createElement('div');
+        drawer.id = 'jarvis-command-drawer';
+        drawer.className = 'jarvis-drawer';
+        drawer.innerHTML = `
+            <div class="jarvis-drawer-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rounded-circle d-inline-block" style="width:8px;height:8px;background:#10b981;"></span>
+                    <span class="fw-bold" style="font-size:13px;letter-spacing:0.4px;">JARVIS</span>
+                    <span class="badge bg-white bg-opacity-10 text-white-50" style="font-size:10px;font-weight:500;">Agente Autónomo</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" id="jarvis-drawer-mic" class="jarvis-pill-btn" title="Activar voz"><i class="bi bi-mic"></i></button>
+                    <button type="button" id="jarvis-drawer-settings" class="jarvis-pill-btn" title="Configuración"><i class="bi bi-gear"></i></button>
+                    <button type="button" id="jarvis-drawer-close" class="jarvis-pill-btn" title="Cerrar"><i class="bi bi-x"></i></button>
+                </div>
+            </div>
+            <div id="jarvis-drawer-log" class="jarvis-drawer-log">
+                <div class="jarvis-msg-bot">Hola ${this.userName}. Dime o escribe qué deseas hacer en AgroSmart (ej. <em>"Ver la luna en Panamá"</em> o <em>"Planta maíz en San Salvador"</em>).</div>
+            </div>
+            <div class="jarvis-quick-chips">
+                <button type="button" class="jarvis-chip" data-cmd="Quiero ver la luna en Panamá y dime">🌙 Luna en Panamá</button>
+                <button type="button" class="jarvis-chip" data-cmd="Planta maíz en Panamá">🌱 Plantar Maíz</button>
+                <button type="button" class="jarvis-chip" data-cmd="¿Cómo está el clima en Panamá?">🌤️ Clima Panamá</button>
+                <button type="button" class="jarvis-chip" data-cmd="¿Qué cultivos tengo?">📋 Mis Cultivos</button>
+            </div>
+            <form id="jarvis-drawer-form" class="jarvis-drawer-form">
+                <input id="jarvis-drawer-input" type="text" class="jarvis-drawer-input" placeholder="Indícale qué hacer a Jarvis..." autocomplete="off">
+                <button type="submit" class="jarvis-drawer-send" title="Enviar orden"><i class="bi bi-arrow-up"></i></button>
+            </form>
+        `;
+        document.body.appendChild(drawer);
 
-        const powerBtn = document.getElementById('jarvis-power-btn');
-        if (powerBtn) {
-            powerBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.goodbyeAndSleep();
-            });
-        }
+        document.getElementById('jarvis-mute-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.isSpeaking) {
+                this.stopAudio();
+                this.updateWidgetState('listening');
+                this.start();
+            }
+        });
 
-        // Clic para abrir configuraciones
-        widget.addEventListener('click', (e) => {
-            if (e.target.closest('#jarvis-mute-btn') || e.target.closest('#jarvis-power-btn')) return;
+        document.getElementById('jarvis-settings-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
             this.openSettingsModal();
         });
+
+        document.getElementById('jarvis-power-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.goodbyeAndSleep();
+        });
+
+        widget.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            this.toggleDrawer();
+        });
+
+        document.getElementById('jarvis-drawer-close')?.addEventListener('click', () => this.toggleDrawer(false));
+        document.getElementById('jarvis-drawer-settings')?.addEventListener('click', () => this.openSettingsModal());
+        document.getElementById('jarvis-drawer-mic')?.addEventListener('click', () => {
+            this.setAwakeState(true);
+            this.updateWidgetState('listening');
+            this.start();
+            this.appendDrawerMsg('bot', 'Escuchando por voz...');
+        });
+
+        drawer.querySelectorAll('.jarvis-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const cmd = chip.getAttribute('data-cmd');
+                if (cmd) this.handleCommand(cmd);
+            });
+        });
+
+        document.getElementById('jarvis-drawer-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('jarvis-drawer-input');
+            const val = (inp?.value || '').trim();
+            if (!val) return;
+            inp.value = '';
+            this.handleCommand(val);
+        });
+    }
+
+    toggleDrawer(forceState = null) {
+        const drawer = document.getElementById('jarvis-command-drawer');
+        if (!drawer) return;
+        const willOpen = forceState !== null ? forceState : !drawer.classList.contains('open');
+        drawer.classList.toggle('open', willOpen);
+        if (willOpen) {
+            setTimeout(() => document.getElementById('jarvis-drawer-input')?.focus(), 120);
+        }
+    }
+
+    appendDrawerMsg(sender, text) {
+        const log = document.getElementById('jarvis-drawer-log');
+        if (!log || !text) return;
+        const clean = text.replace(/\[[A-Z_]+[^\]]*\]/g, '').trim();
+        if (!clean) return;
+        const div = document.createElement('div');
+        div.className = sender === 'user' ? 'jarvis-msg-user' : 'jarvis-msg-bot';
+        div.textContent = clean;
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
     }
 
     updateWidgetState(state) {
         const widget = document.getElementById('jarvis-siri-widget');
-        const textObj = widget ? widget.querySelector('.siri-text') : null;
-        const muteBtn = widget ? document.getElementById('jarvis-mute-btn') : null;
-        const powerBtn = widget ? document.getElementById('jarvis-power-btn') : null;
+        const textObj = widget ? widget.querySelector('.jarvis-status-label') : null;
+        const muteBtn = document.getElementById('jarvis-mute-btn');
         
         if (widget) {
             if (state === 'idle') {
-                widget.className = 'jarvis-siri-widget hidden ai-floating-orb';
-                if (textObj) textObj.style.display = 'none';
-                if (powerBtn) powerBtn.style.display = 'none';
+                widget.className = 'jarvis-orb-shell';
+                if (textObj) textObj.textContent = 'Jarvis';
+                if (muteBtn) muteBtn.style.display = 'none';
             } else {
-                widget.className = `jarvis-siri-widget visible ai-floating-orb ${state}`;
+                widget.className = `jarvis-orb-shell expanded ${state}`;
                 if (textObj) {
-                    textObj.style.display = 'block';
-                    if (state === 'listening') textObj.textContent = 'Te escucho...';
-                    if (state === 'processing') textObj.textContent = 'Pensando...';
+                    if (state === 'listening') textObj.textContent = 'Escuchando...';
+                    if (state === 'processing') textObj.textContent = 'Ejecutando...';
                     if (state === 'speaking') textObj.textContent = 'Jarvis';
                 }
                 if (muteBtn) {
                     muteBtn.style.display = (state === 'speaking') ? 'flex' : 'none';
-                }
-                if (powerBtn) {
-                    powerBtn.style.display = 'flex';
                 }
             }
         }
@@ -896,11 +1340,17 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                 </div>
 
                 <!-- Panel de Idioma -->
-                <div class="text-start mb-1 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="text-start mb-3 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
                     <label class="fw-bold small text-light d-block mb-2"><i class="bi bi-globe me-1"></i> Idioma del Reconocimiento</label>
                     <select id="jarvis-lang-config" class="form-select border-0 shadow-sm text-white" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 12px 16px;">
                         ${langOptions}
                     </select>
+                </div>
+
+                <!-- Panel API Key OpenRouter compartida -->
+                <div class="text-start mb-1 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
+                    <label class="fw-bold small text-light d-block mb-2"><i class="bi bi-key me-1 text-info"></i> API Key OpenRouter (Opcional)</label>
+                    <input type="password" id="jarvis-openrouter-key" class="form-control border-0 shadow-sm text-white" value="${localStorage.getItem('agrosmart_custom_openrouter_key') || ''}" placeholder="sk-or-v1-... (usa motor local si está vacío)" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 10px 14px;">
                 </div>
             `,
             background: 'rgba(10, 15, 25, 0.96)',
@@ -918,11 +1368,21 @@ CONVERSACIÓN CONTINUA Y DESPEDIDA:
                     engine: document.getElementById('jarvis-engine-val').value,
                     elevenId: document.getElementById('jarvis-eleven-config').value,
                     lang: document.getElementById('jarvis-lang-config').value,
-                    voiceIdx: document.getElementById('jarvis-voice-config').value
+                    voiceIdx: document.getElementById('jarvis-voice-config').value,
+                    openrouterKey: (document.getElementById('jarvis-openrouter-key')?.value || '').trim()
                 }
             }
         }).then((result) => {
             if (result.isConfirmed && result.value) {
+                if (result.value.openrouterKey !== undefined) {
+                    if (result.value.openrouterKey) {
+                        localStorage.setItem('agrosmart_custom_openrouter_key', result.value.openrouterKey);
+                        this.openRouterKey = result.value.openrouterKey;
+                    } else {
+                        localStorage.removeItem('agrosmart_custom_openrouter_key');
+                        this.openRouterKey = (typeof CONFIG !== 'undefined' && CONFIG.OPENROUTER_API_KEY) ? CONFIG.OPENROUTER_API_KEY : '';
+                    }
+                }
                 if (result.value.engine) {
                     localStorage.setItem('jarvis_voice_engine', result.value.engine);
                 }
@@ -980,18 +1440,9 @@ window.initJarvis = async function() {
     const isTestingLocally = window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     
     if (isEsmeralda || isTestingLocally) {
-        // Asegurarse de que las voces estén cargadas
-        if (speechSynthesis.getVoices().length === 0) {
-            speechSynthesis.addEventListener('voiceschanged', () => {
-                window.JarvisInstance = new JarvisCore();
-                window.JarvisInstance.fetchUserName();
-                window.JarvisInstance.start();
-            }, { once: true });
-        } else {
-            window.JarvisInstance = new JarvisCore();
-            window.JarvisInstance.fetchUserName();
-            window.JarvisInstance.start();
-        }
+        window.JarvisInstance = new JarvisCore();
+        window.JarvisInstance.fetchUserName();
+        window.JarvisInstance.start();
     }
 };
 

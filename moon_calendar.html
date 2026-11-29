@@ -791,6 +791,79 @@
             });
         }
 
+        window.jarvisAnalyzeMoonLocation = async function(lat, lng, dateStr, placeLabel) {
+            selectedCoords = { lat: parseFloat(lat), lng: parseFloat(lng) };
+            const coordsEl = document.getElementById('coords-display');
+            if (coordsEl) coordsEl.innerText = placeLabel ? `${placeLabel} (${selectedCoords.lat.toFixed(3)}, ${selectedCoords.lng.toFixed(3)})` : `${selectedCoords.lat.toFixed(4)}, ${selectedCoords.lng.toFixed(4)}`;
+
+            const dateEl = document.getElementById('date');
+            if (dateEl && dateStr) dateEl.value = dateStr;
+            const effectiveDate = (dateEl && dateEl.value) ? dateEl.value : new Date().toISOString().split('T')[0];
+
+            const btnAnalyze = document.getElementById('btn-analyze');
+            if (btnAnalyze) btnAnalyze.disabled = false;
+
+            if (window.viewer && typeof Cesium !== 'undefined') {
+                try {
+                    window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(selectedCoords.lng, selectedCoords.lat, 50000.0) });
+                    const cartesian = Cesium.Cartesian3.fromDegrees(selectedCoords.lng, selectedCoords.lat);
+                    if (marker) {
+                        marker.position = cartesian;
+                    } else {
+                        marker = window.viewer.entities.add({
+                            position: cartesian,
+                            point: { pixelSize: 14, color: Cesium.Color.YELLOW, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
+                        });
+                    }
+                } catch (e) {}
+            }
+
+            const apiKey = window.CONFIG && window.CONFIG.WEATHER_API_KEY ? window.CONFIG.WEATHER_API_KEY : '1a04bb4bae5147c6b7a212859251111';
+            const url = `https://api.weatherapi.com/v1/astronomy.json?key=${apiKey}&q=${selectedCoords.lat},${selectedCoords.lng}&dt=${effectiveDate}`;
+            let phaseData = ["Luna Nueva", "🌑", "Periodo de descanso vegetativo y control de raíces."];
+            let sunrise = "06:00 AM", sunset = "06:00 PM", moonrise = "07:00 PM", moonset = "05:00 AM", illum = "50";
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data && data.astronomy && data.astronomy.astro) {
+                    const astro = data.astronomy.astro;
+                    phaseData = MOON_PHASES[astro.moon_phase] || [astro.moon_phase, "🌙", "Fase activa del ciclo astral para monitoreo agrícola."];
+                    sunrise = astro.sunrise || sunrise;
+                    sunset = astro.sunset || sunset;
+                    moonrise = astro.moonrise || moonrise;
+                    moonset = astro.moonset || moonset;
+                    illum = astro.moon_illumination || illum;
+                }
+            } catch (e) {}
+
+            document.getElementById('moon-phase').innerText = phaseData[0];
+            document.getElementById('moon-icon').innerText = phaseData[1];
+            document.getElementById('astro-sunrise').innerText = sunrise;
+            document.getElementById('astro-sunset').innerText = sunset;
+            document.getElementById('astro-moonrise').innerText = moonrise;
+            document.getElementById('astro-moonset').innerText = moonset;
+            document.getElementById('astro-illumination').innerText = `Iluminación: ${illum}%`;
+
+            const resContainer = document.getElementById('result-container');
+            if (resContainer) resContainer.style.display = 'flex';
+            const adviceSection = document.getElementById('lunar-advice-section');
+            if (adviceSection) {
+                adviceSection.style.display = 'block';
+                adviceSection.innerHTML = `
+                    <div class="lunar-advice-panel">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="bi bi-stars fs-4" style="color: var(--primary-color);"></i>
+                            <h6 class="mb-0 fw-bold text-dark">Recomendación Agrícola: ${phaseData[0]}</h6>
+                        </div>
+                        <p class="small text-secondary mb-0" style="line-height: 1.5;">${phaseData[2]}</p>
+                    </div>
+                `;
+            }
+
+            return { phase: phaseData[0], icon: phaseData[1], advice: phaseData[2], sunrise, sunset, illumination: illum, date: effectiveDate };
+        };
+
         document.addEventListener('DOMContentLoaded', initMoon);
     </script>
 </body>

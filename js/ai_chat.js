@@ -294,10 +294,16 @@ async function generateLocalAgronomicResponse(messages) {
         const catalogValues = Object.values(window.CROP_CATALOG);
         const match = catalogValues.find(c => {
             const cName = (c.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            return cName && normalized.includes(cName);
+            const cleanBase = cName.split('(')[0].trim();
+            return (cName && normalized.includes(cName)) || (cleanBase && cleanBase.length >= 3 && normalized.includes(cleanBase));
         });
         if (match) {
-            return `### 🌱 Guía Técnica para **${match.name}**\n\n- **Categoría:** ${match.category || 'Cultivo Agrícola'}\n- **Ciclo estimado:** ${match.cycleDays || match.harvestDays || 90} días\n- **Riego recomendado:** ${match.waterNeeds || 'Moderado y constante sin encharcamiento'}\n- **Tipo de suelo / pH:** ${match.soilType || 'Franco bien drenado'} (${match.phRange || 'pH 6.0 - 6.8'})\n- **Fertilización clave:** ${match.fertilizerPlan || 'Aplicar fórmula equilibrada NPK en etapa vegetativa y reforzar potasio antes de floración.'}\n\n💡 *Consejo AgroSmart:* Puedes registrar este cultivo en **Registrar Parcela** para activar recordatorios automáticos de abonado.`;
+            const tempStr = (match.min_temp !== undefined && match.max_temp !== undefined) ? `${match.min_temp}°C – ${match.max_temp}°C` : 'Templado / Cálido';
+            const humStr = (match.min_humidity !== undefined && match.max_humidity !== undefined) ? `${match.min_humidity}% – ${match.max_humidity}%` : '60% – 80%';
+            const fertStr = Array.isArray(match.fertilizer_plan) && match.fertilizer_plan.length > 0
+                ? match.fertilizer_plan.map(f => `Día ${f.day}: ${f.product} (${f.dose})`).join(' · ')
+                : 'Aplicar fórmula equilibrada NPK según etapa fenológica.';
+            return `### 🌱 Guía Técnica para **${match.name}** (*${match.scientific_name || 'Cultivo certificado'}*)\n\n- **Temperatura óptima:** ${tempStr}\n- **Humedad ideal:** ${humStr}\n- **Suelo recomendado:** ${match.soil_type || 'Franco bien drenado'}\n- **Notas técnicas:** ${match.description || 'Requiere monitoreo de humedad y drenaje adecuado.'}\n- **Plan de fertilización:** ${fertStr}\n\n💡 *Consejo AgroSmart:* Registra este cultivo en **Registrar Parcela** para activar recordatorios automáticos de abonado.`;
         }
     }
 
@@ -344,39 +350,79 @@ async function fetchOpenRouterAPI(messages) {
         : (localStorage.getItem('agrosmart_custom_openrouter_key') || '');
 
     if (activeKey && activeKey.trim() !== '') {
-        try {
-            const payload = {
-                model: currentModel,
-                max_tokens: 1500,
-                messages: [
-                    { role: "system", content: dynamicSystemPrompt },
-                    ...messages
-                ]
-            };
+        const candidateModels = [...new Set([
+            currentModel,
+            'openrouter/free',
+            'nvidia/nemotron-3.5-lightning:free',
+            'openai/gpt-4o-mini'
+        ])];
 
-            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${activeKey.trim()}`,
-                    "HTTP-Referer": window.location.href,
-                    "X-Title": "AgroSmart",
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload)
-            });
+        for (const candidateModel of candidateModels) {
+            try {
+                const payload = {
+                    model: candidateModel,
+                    max_tokens: 1500,
+                    messages: [
+                        { role: "system", content: dynamicSystemPrompt },
+                        ...messages
+                    ]
+                };
 
-            if (response.ok) {
-                return await response.json();
-            }
-        } catch (e) {}
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${activeKey.trim()}`,
+                        "HTTP-Referer": window.location.href,
+                        "X-Title": "AgroSmart",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    return await response.json();
+                }
+                // Si la clave no es válida (401), no seguir reintentando otros modelos
+                if (response.status === 401) break;
+            } catch (e) {}
+        }
     }
 
-    // Fallback local inteligente sin errores HTTP 401 en consola
+    // Fallback local inteligente sin errores HTTP 401/402 en consola
     const localReply = await generateLocalAgronomicResponse(messages);
     return {
         choices: [{ message: { content: localReply } }]
     };
 }
+
+window.testOpenRouterKey = async function() {
+    const inputEl = document.getElementById('custom-openrouter-key');
+    const statusEl = document.getElementById('openrouter-test-status');
+    const key = (inputEl?.value || '').trim() || ((typeof CONFIG !== 'undefined' && CONFIG.OPENROUTER_API_KEY) ? CONFIG.OPENROUTER_API_KEY.trim() : '');
+
+    if (!key) {
+        if (statusEl) statusEl.innerHTML = '<span class="text-warning fw-semibold">Ingresa una API Key sk-or-v1-... para probarla.</span>';
+        return;
+    }
+
+    if (statusEl) statusEl.innerHTML = '<span class="text-info">Verificando clave con OpenRouter...</span>';
+    try {
+        const res = await fetch('https://openrouter.ai/api/v1/key', {
+            headers: { 'Authorization': `Bearer ${key}` }
+        });
+        if (res.ok) {
+            const info = await res.json();
+            const label = info?.data?.label || 'Activa';
+            localStorage.setItem('agrosmart_custom_openrouter_key', key);
+            openRouterKey = key;
+            if (statusEl) statusEl.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Clave válida (${label}). Lista para Agro IA y Jarvis.</span>`;
+        } else {
+            if (statusEl) statusEl.innerHTML = '<span class="text-danger fw-semibold">Clave inválida o expirada. Obtén una nueva en openrouter.ai/keys.</span>';
+        }
+    } catch (e) {
+        if (statusEl) statusEl.innerHTML = '<span class="text-danger fw-semibold">Sin conexión para verificar la clave.</span>';
+    }
+};
 
 function openSettingsModal() {
     const modal = new bootstrap.Modal(document.getElementById('settingsModal'));
@@ -422,7 +468,8 @@ window.saveSettings = function() {
 
     updateAllAIBubbles();
 
-    bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
+    const modalInstance = bootstrap.Modal.getInstance(document.getElementById('settingsModal'));
+    if (modalInstance) modalInstance.hide();
     
     Swal.fire({
         icon: 'success',
