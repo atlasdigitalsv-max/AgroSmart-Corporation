@@ -474,8 +474,8 @@
 
                         <!-- Botones de Zoom -->
                         <div class="map-hud-zoom animate-slide-up">
-                            <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5);" title="Acercar"><i class="bi bi-plus"></i></button>
-                            <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5);" title="Alejar"><i class="bi bi-dash"></i></button>
+                            <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineCropMap) window.offlineCropMap.zoomIn();" title="Acercar"><i class="bi bi-plus"></i></button>
+                            <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineCropMap) window.offlineCropMap.zoomOut();" title="Alejar"><i class="bi bi-dash"></i></button>
                         </div>
 
                         <!-- Canvas del Mapa -->
@@ -508,6 +508,7 @@
     <script src="js/config.js"></script>
     <script src="js/crop_catalog.js"></script>
     <script src="js/database.js"></script>
+    <script src="js/offline-map.js"></script>
     <script src="js/layout.js"></script>
     
     <script>

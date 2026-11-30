@@ -25,6 +25,7 @@ const APP_SHELL = [
     './js/agronomy-engine.js',
     './js/drone-mission.js',
     './js/edge-vision.js',
+    './js/offline-map.js',
     './js/traceability.js',
     './js/jarvis.js',
     './js/ai_chat.js'

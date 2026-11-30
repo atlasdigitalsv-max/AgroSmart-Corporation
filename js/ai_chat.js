@@ -578,9 +578,10 @@ function formatEdgeVisionMarkdown(report) {
     const m = report.metrics || {};
     return [
         `### Diagnóstico Espectral Local: **${report.diagnosis}**`,
+        `- **Estado General:** \`${report.healthStatus || (report.severity === 'healthy' ? 'PLANTA SANA' : 'PLANTA CON DAÑO')}\` · **Severidad:** \`${String(report.severity || 'warning').toUpperCase()}\` · **Confianza:** ${report.confidence}%`,
+        `- **Perfil de Referencia en Memoria:** ${report.prototypeMatch || 'Análisis espectral'}`,
         `- **Agente / Causa Probable:** ${report.probableAgent || 'Evaluación fisiológica'}`,
-        `- **Severidad:** \`${String(report.severity || 'warning').toUpperCase()}\` · **Confianza:** ${report.confidence}%`,
-        `- **Tejido Sano:** ${m.healthyPct}% | **Clorosis:** ${m.chlorosisPct}% | **Necrosis / Roya:** ${m.necrosisPct}% | **Cenicilla / Blanquecino:** ${m.mildewPct ?? 0}%`,
+        `- **Tejido Sano:** ${m.healthyPct}% | **Hoyos / Perforaciones:** ${m.holePct ?? 0}% | **Clorosis:** ${m.chlorosisPct}% | **Necrosis / Roya:** ${m.necrosisPct}% | **Cenicilla:** ${m.mildewPct ?? 0}%`,
         `- **Índices Espectrales:** ExG = \`${m.avgExg}\` | NGRDI = \`${m.avgNgrdi}\``,
         `\n**Recomendación Agronómica Inmediata:** ${report.recommendation}`
     ].join('\n');
