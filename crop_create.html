@@ -590,6 +590,62 @@
 
             let center = editMode && crop && crop.latitude && crop.longitude ? [parseFloat(crop.latitude), parseFloat(crop.longitude)] : [13.7, -89.2];
 
+            const mountOfflineCropMap = () => {
+                if (!window.AgroOfflineMap) return;
+                let savedGps = null;
+                try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                let initPts = [];
+                if (editMode && crop) {
+                    if (crop.polygon_area) {
+                        try {
+                            const parsed = typeof crop.polygon_area === 'string' ? JSON.parse(crop.polygon_area) : crop.polygon_area;
+                            if (Array.isArray(parsed)) initPts = parsed;
+                        } catch (e) {}
+                    } else if (crop.latitude && crop.longitude) {
+                        initPts = [{ lat: parseFloat(crop.latitude), lng: parseFloat(crop.longitude) }];
+                    }
+                }
+                const targetLat = initPts[0]?.lat ?? savedGps?.lat ?? center[0];
+                const targetLng = initPts[0]?.lng ?? savedGps?.lng ?? center[1];
+                window.offlineCropMap = window.AgroOfflineMap.create('#crop-map', {
+                    mode: 'polygon',
+                    centerLat: targetLat,
+                    centerLng: targetLng,
+                    initialPxPerDeg: initPts.length > 0 ? 4500 : 120,
+                    initialPoints: initPts,
+                    userGps: savedGps,
+                    onSelect: (coord, allPts) => {
+                        const lat = Number(coord.lat);
+                        const lon = Number(coord.lng);
+                        const coordsBadge = document.getElementById('coords-badge');
+                        if (coordsBadge) coordsBadge.innerText = `GPS: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+
+                        if (allPts.length === 1) {
+                            document.getElementById('latitude').value = lat.toFixed(6);
+                            document.getElementById('longitude').value = lon.toFixed(6);
+                        }
+                        document.getElementById('polygon_area').value = JSON.stringify(allPts.map(p => ({ lat: p.lat, lng: p.lng })));
+                        const clearBtn = document.getElementById('btn-clear-polygon');
+                        if (clearBtn) clearBtn.style.display = 'inline-flex';
+                        updateClimateFeedback(lat, lon);
+                        fetchAltitudeForPoint(lat, lon);
+                    }
+                });
+                if (initPts.length > 0) {
+                    const p0 = initPts[0];
+                    const coordsBadge = document.getElementById('coords-badge');
+                    if (coordsBadge) coordsBadge.innerText = `GPS: ${p0.lat.toFixed(4)}, ${p0.lng.toFixed(4)}`;
+                    const clearBtn = document.getElementById('btn-clear-polygon');
+                    if (clearBtn) clearBtn.style.display = 'inline-flex';
+                    updateClimateFeedback(p0.lat, p0.lng);
+                }
+            };
+
+            if (!navigator.onLine || typeof Cesium === 'undefined') {
+                mountOfflineCropMap();
+                return;
+            }
+
             try {
                 if (typeof Cesium !== 'undefined') {
                     Cesium.Ion.defaultAccessToken = null;
@@ -762,10 +818,7 @@
                     }
                 }
             } catch (err) {
-                const mapContainer = document.getElementById('crop-map');
-                if (mapContainer) {
-                    mapContainer.innerHTML = '<div class="alert alert-warning m-4">Modo de mapa satelital simplificado (sin 3D).</div>';
-                }
+                mountOfflineCropMap();
             }
         }
 
@@ -882,6 +935,9 @@
                         });
                     }
                 } catch (e) {}
+            } else if (window.offlineCropMap) {
+                window.offlineCropMap.setPoint(pLat, pLng);
+                window.offlineCropMap.flyTo(pLat, pLng, 3500);
             }
             updateClimateFeedback(pLat, pLng);
             fetchAltitudeForPoint(pLat, pLng);
@@ -994,15 +1050,43 @@
         }
 
         window.geolocateMe = function() {
-            if (navigator.geolocation && window.viewer) {
-                navigator.geolocation.getCurrentPosition(pos => {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
-                    viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lng, lat, 3000.0) });
-                    if (window.Swal) {
-                        Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Ubicación detectada', showConfirmButton: false, timer: 2000});
-                    }
-                }, () => {}, { timeout: 10000 });
+            const applyGpsCoords = (lat, lng) => {
+                try { localStorage.setItem('agrosmart_last_gps', JSON.stringify({ lat, lng })); } catch (e) {}
+                document.getElementById('latitude').value = lat.toFixed(6);
+                document.getElementById('longitude').value = lng.toFixed(6);
+                if (!document.getElementById('polygon_area').value) {
+                    document.getElementById('polygon_area').value = JSON.stringify([{ lat, lng }]);
+                }
+                const coordsBadge = document.getElementById('coords-badge');
+                if (coordsBadge) coordsBadge.innerText = `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+
+                if (window.viewer && typeof Cesium !== 'undefined') {
+                    window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lng, lat, 3000.0) });
+                } else if (window.offlineCropMap) {
+                    window.offlineCropMap.setUserLocation(lat, lng, true);
+                }
+                updateClimateFeedback(lat, lng);
+                fetchAltitudeForPoint(lat, lng);
+                if (window.Swal) {
+                    Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Ubicación detectada en el mapa', showConfirmButton: false, timer: 2200});
+                }
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => applyGpsCoords(pos.coords.latitude, pos.coords.longitude),
+                    () => {
+                        let savedGps = null;
+                        try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                        if (savedGps && typeof savedGps.lat === 'number') {
+                            applyGpsCoords(savedGps.lat, savedGps.lng);
+                        } else if (window.offlineCropMap) {
+                            const st = window.offlineCropMap.getState();
+                            applyGpsCoords(st.centerLat, st.centerLng);
+                        }
+                    },
+                    { enableHighAccuracy: false, timeout: 6000 }
+                );
             }
         };
 
@@ -1014,17 +1098,28 @@
                 if (!query) return;
                 mapSearchBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span>';
                 try {
-                    const req = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`);
-                    const data = await req.json();
-                    if (data && data.length > 0) {
-                        const item = data[0];
-                        if (window.viewer) {
-                            window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(parseFloat(item.lon), parseFloat(item.lat), 5000.0) });
+                    if (navigator.onLine) {
+                        const req = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`);
+                        const data = await req.json();
+                        if (data && data.length > 0) {
+                            const lat = parseFloat(data[0].lat), lon = parseFloat(data[0].lon);
+                            if (window.viewer) window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lon, lat, 5000.0) });
+                            else if (window.offlineCropMap) window.offlineCropMap.flyTo(lat, lon, 12000);
+                            mapSearchBtn.innerHTML = '<i class="bi bi-arrow-right"></i>';
+                            return;
                         }
-                    } else if (window.Swal) {
-                        Swal.fire({toast: true, position: 'top-end', icon: 'info', title: 'Ubicación no encontrada', showConfirmButton: false, timer: 2500});
                     }
-                } catch (e) {}
+                    throw new Error('Offline or empty');
+                } catch (e) {
+                    const localHits = window.AgroOfflineMap ? window.AgroOfflineMap.searchPlaces(query) : [];
+                    if (localHits.length > 0) {
+                        const h = localHits[0];
+                        if (window.viewer) window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(h.lng, h.lat, 5000.0) });
+                        else if (window.offlineCropMap) window.offlineCropMap.flyTo(h.lat, h.lng, 12000);
+                    } else if (window.Swal) {
+                        Swal.fire({toast: true, position: 'top-end', icon: 'info', title: 'Ubicación no encontrada en base local', showConfirmButton: false, timer: 2500});
+                    }
+                }
                 mapSearchBtn.innerHTML = '<i class="bi bi-arrow-right"></i>';
             };
             mapSearchBtn.addEventListener('click', doSearch);
@@ -1038,6 +1133,7 @@
                 if (drawingPolygon && viewer) { viewer.entities.remove(drawingPolygon); drawingPolygon = null; }
                 if (drawingPolyline && viewer) { viewer.entities.remove(drawingPolyline); drawingPolyline = null; }
                 if (mapMarker && viewer) { viewer.entities.remove(mapMarker); mapMarker = null; }
+                if (window.offlineCropMap) window.offlineCropMap.clear();
                 document.getElementById('latitude').value = '';
                 document.getElementById('longitude').value = '';
                 document.getElementById('polygon_area').value = '';
