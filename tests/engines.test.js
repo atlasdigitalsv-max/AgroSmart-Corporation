@@ -160,3 +160,63 @@ test('AgroOfflineMap built-in regional gazetteer finds places offline', () => {
     const hits = AgroOfflineMap.searchPlaces('San Miguel');
     assert.ok(hits.length >= 1 && hits[0].name.includes('San Miguel'));
 });
+
+test('AgroEdgeVision BFS hole detector ignores open inter-leaf gaps and detects true enclosed holes', () => {
+    const W = 60, H = 60;
+    const total = W * H;
+    const brightArr = new Uint8Array(total).fill(240);
+
+    // Case 1: Two separate healthy leaves with an open background gap between them
+    const multiLeaf = new Uint8Array(total);
+    for (let y = 10; y < 50; y++) {
+        for (let x = 6; x < 24; x++) multiLeaf[y * W + x] = 1;
+        for (let x = 34; x < 54; x++) multiLeaf[y * W + x] = 1;
+    }
+    const noHoleRes = AgroEdgeVision.detectEnclosedHolePixels(multiLeaf, W, H, 1520, brightArr);
+    assert.equal(noHoleRes.holeComponents, 0);
+    assert.equal(noHoleRes.holeCount, 0);
+
+    // Case 2: One contiguous leaf with 3 true enclosed chewed holes inside
+    const holedLeaf = new Uint8Array(total);
+    for (let y = 6; y < 54; y++) {
+        for (let x = 6; x < 54; x++) holedLeaf[y * W + x] = 1;
+    }
+    const punchHole = (cx, cy, r) => {
+        for (let y = cy - r; y <= cy + r; y++) {
+            for (let x = cx - r; x <= cx + r; x++) {
+                if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) {
+                    holedLeaf[y * W + x] = 0;
+                }
+            }
+        }
+    };
+    punchHole(18, 18, 3);
+    punchHole(38, 22, 3);
+    punchHole(28, 40, 3);
+
+    const holeRes = AgroEdgeVision.detectEnclosedHolePixels(holedLeaf, W, H, 2200, brightArr);
+    assert.equal(holeRes.holeComponents, 3);
+    assert.ok(holeRes.holeCount >= 60);
+});
+
+test('AgroEdgeVision produces rich nuanced diagnoses from Excelente to Crítico', () => {
+    const excellent = AgroEdgeVision.classifySpectralStats({ healthyPct: 91, chlorosisPct: 2, necrosisPct: 1, mildewPct: 1, holePct: 0, holeComponents: 0, avgExg: 56 });
+    assert.ok(excellent.diagnosis.includes('Excelente'));
+    assert.equal(excellent.severity, 'healthy');
+    assert.ok(excellent.healthScorePct >= 88);
+
+    const mildChlorosis = AgroEdgeVision.classifySpectralStats({ healthyPct: 68, chlorosisPct: 16, necrosisPct: 3, mildewPct: 2, holePct: 0, holeComponents: 0, avgExg: 24 });
+    assert.ok(mildChlorosis.diagnosis.includes('Clorosis Inicial'));
+    assert.equal(mildChlorosis.severity, 'warning');
+
+    const mildWaterStress = AgroEdgeVision.classifySpectralStats({ healthyPct: 70, chlorosisPct: 9, necrosisPct: 2, mildewPct: 2, holePct: 0, holeComponents: 0, avgExg: 18 });
+    assert.ok(mildWaterStress.diagnosis.includes('Estrés Hídrico'));
+
+    const blight = AgroEdgeVision.classifySpectralStats({ healthyPct: 52, chlorosisPct: 12, necrosisPct: 18, rustRatio: 0.1, holePct: 0, holeComponents: 0, avgExg: 20 });
+    assert.ok(blight.diagnosis.includes('Necrosis Foliar Activa'));
+    assert.equal(blight.severity, 'warning');
+
+    const critical = AgroEdgeVision.classifySpectralStats({ healthyPct: 20, chlorosisPct: 28, necrosisPct: 34, rustRatio: 0.15, holePct: 3, holeComponents: 1, avgExg: 5 });
+    assert.ok(critical.diagnosis.includes('Estado Crítico'));
+    assert.equal(critical.severity, 'critical');
+});

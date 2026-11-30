@@ -1,375 +1,720 @@
+/**
+ * AgroSmart Edge Vision (Visión Espectral Local v3 - 100% Offline)
+ *
+ * Segmentación foliar multiespectral sobre HTML5 Canvas sin internet:
+ *  - Índices ExG (Excess Green), NGRDI, CIVE-aproximado, saturación y brillo adaptativo.
+ *  - Relleno BFS desde el perímetro exterior (Outer-Background Flood Fill) para separar
+ *    espacios abiertos entre hojas/tallos de perforaciones interiores reales (hoyos).
+ *  - Clasificación multietapa (Óptimo, Bueno, Estrés Leve, Malo, Crítico) contrastada
+ *    contra memoria espectral de referencia en el navegador.
+ */
 (function (root, factory) {
+    const api = factory();
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.AgroEdgeVision = factory();
+        module.exports = api;
     }
-}(typeof self !== 'undefined' ? self : this, function () {
+    if (root) {
+        root.AgroEdgeVision = api;
+    }
+}(typeof window !== 'undefined' ? window : globalThis, function () {
     'use strict';
 
-    /**
-     * Biblioteca en memoria de firmas espectrales y morfológicas de referencia
-     * ("Plantas Buenas / Sanas" vs "Plantas Malas / Enfermas o Plagadas")
-     * para clasificación determinista sin internet mediante vecino más cercano ponderado.
-     */
     const PLANT_PROTOTYPE_MEMORY = [
         {
-            id: 'healthy_vigorous',
-            label: 'Planta Buena — Follaje Vigoroso y Sano',
-            status: 'buena',
-            features: { healthyPct: 88, chlorosisPct: 5, necrosisPct: 2, mildewPct: 0, holePct: 0.5, fragmentationPct: 2.0, avgExg: 42 }
+            id: 'proto_excellent_vigor',
+            label: 'Hoja Sana Vigorosa (Óptimo)',
+            tier: 'excelente',
+            healthyPct: 90,
+            chlorosisPct: 3,
+            necrosisPct: 1,
+            mildewPct: 2,
+            holePct: 0,
+            avgExg: 56
         },
         {
-            id: 'healthy_standard',
-            label: 'Planta Buena — Follaje Activo Saludable',
-            status: 'buena',
-            features: { healthyPct: 75, chlorosisPct: 10, necrosisPct: 4, mildewPct: 2, holePct: 1.0, fragmentationPct: 2.8, avgExg: 28 }
+            id: 'proto_good_healthy',
+            label: 'Follaje Saludable Estable (Bueno)',
+            tier: 'bueno',
+            healthyPct: 74,
+            chlorosisPct: 8,
+            necrosisPct: 3,
+            mildewPct: 4,
+            holePct: 0.5,
+            avgExg: 36
         },
         {
-            id: 'pest_chewed_holes',
-            label: 'Planta Mala — Perforaciones / Hoyos por Insectos Masticadores',
-            status: 'mala',
-            features: { healthyPct: 55, chlorosisPct: 8, necrosisPct: 8, mildewPct: 1, holePct: 22.0, fragmentationPct: 11.0, avgExg: 22 }
+            id: 'proto_mild_water_stress',
+            label: 'Estrés Hídrico / Térmico Leve',
+            tier: 'medio',
+            healthyPct: 56,
+            chlorosisPct: 14,
+            necrosisPct: 4,
+            mildewPct: 4,
+            holePct: 0.5,
+            avgExg: 20
         },
         {
-            id: 'fungal_rust',
-            label: 'Planta Mala — Roya Foliar (Pústulas Ocre-Anaranjadas)',
-            status: 'mala',
-            features: { healthyPct: 42, chlorosisPct: 24, necrosisPct: 30, mildewPct: 1, holePct: 1.5, fragmentationPct: 7.0, avgExg: 10 }
+            id: 'proto_early_chlorosis',
+            label: 'Clorosis Inicial (Carencia Leve de N/Fe)',
+            tier: 'medio',
+            healthyPct: 54,
+            chlorosisPct: 19,
+            necrosisPct: 4,
+            mildewPct: 3,
+            holePct: 0.5,
+            avgExg: 22
         },
         {
-            id: 'fungal_blight_necrosis',
-            label: 'Planta Mala — Necrosis / Tizón o Antracnosis',
-            status: 'mala',
-            features: { healthyPct: 36, chlorosisPct: 18, necrosisPct: 42, mildewPct: 2, holePct: 4.0, fragmentationPct: 8.5, avgExg: 6 }
+            id: 'proto_early_spot',
+            label: 'Inicio de Mancha Foliar (Preventivo)',
+            tier: 'medio',
+            healthyPct: 60,
+            chlorosisPct: 10,
+            necrosisPct: 8,
+            mildewPct: 3,
+            holePct: 0.5,
+            avgExg: 30
         },
         {
-            id: 'powdery_mildew_sucking',
-            label: 'Planta Mala — Oídio (Cenicilla) o Raspado por Trips / Mosca Blanca',
-            status: 'mala',
-            features: { healthyPct: 48, chlorosisPct: 14, necrosisPct: 5, mildewPct: 30, holePct: 1.0, fragmentationPct: 6.5, avgExg: 12 }
+            id: 'proto_severe_chlorosis',
+            label: 'Clorosis Avanzada / Virosis',
+            tier: 'malo',
+            healthyPct: 38,
+            chlorosisPct: 34,
+            necrosisPct: 9,
+            mildewPct: 4,
+            holePct: 0.5,
+            avgExg: 10
         },
         {
-            id: 'nutrient_chlorosis',
-            label: 'Planta Mala — Clorosis Severa (Déficit N/Fe/Mg o Virosis)',
-            status: 'mala',
-            features: { healthyPct: 38, chlorosisPct: 52, necrosisPct: 7, mildewPct: 1, holePct: 1.0, fragmentationPct: 5.0, avgExg: 8 }
+            id: 'proto_rust_pustules',
+            label: 'Roya Activa (Pústulas Anaranjadas/Rojizas)',
+            tier: 'malo',
+            healthyPct: 42,
+            chlorosisPct: 16,
+            necrosisPct: 20,
+            mildewPct: 3,
+            holePct: 0.5,
+            avgExg: 18
         },
         {
-            id: 'mixed_severe_decline',
-            label: 'Planta Mala — Deterioro Mixto y Pérdida de Vigor',
-            status: 'mala',
-            features: { healthyPct: 28, chlorosisPct: 25, necrosisPct: 22, mildewPct: 12, holePct: 10.0, fragmentationPct: 12.0, avgExg: 4 }
+            id: 'proto_blight_necrosis',
+            label: 'Tizón / Antracnosis (Necrosis Foliar)',
+            tier: 'malo',
+            healthyPct: 40,
+            chlorosisPct: 14,
+            necrosisPct: 22,
+            mildewPct: 3,
+            holePct: 1,
+            avgExg: 16
+        },
+        {
+            id: 'proto_mildew_thrips',
+            label: 'Oídio (Cenicilla) / Ataque de Trips',
+            tier: 'malo',
+            healthyPct: 48,
+            chlorosisPct: 11,
+            necrosisPct: 5,
+            mildewPct: 22,
+            holePct: 0.5,
+            avgExg: 22
+        },
+        {
+            id: 'proto_chewing_holes',
+            label: 'Perforaciones por Plagas Masticadoras (Hoyos)',
+            tier: 'malo',
+            healthyPct: 58,
+            chlorosisPct: 8,
+            necrosisPct: 6,
+            mildewPct: 2,
+            holePct: 11,
+            avgExg: 34
+        },
+        {
+            id: 'proto_critical_decline',
+            label: 'Estado Crítico / Declive Foliar Severo',
+            tier: 'muy_malo',
+            healthyPct: 18,
+            chlorosisPct: 26,
+            necrosisPct: 36,
+            mildewPct: 5,
+            holePct: 4,
+            avgExg: 4
         }
     ];
 
-    function matchPrototype(stats) {
-        const weights = {
-            healthyPct: 1.3,
-            chlorosisPct: 1.1,
-            necrosisPct: 1.4,
-            mildewPct: 1.1,
-            holePct: 2.0,
-            fragmentationPct: 1.5,
-            avgExg: 0.5
-        };
+    function matchClosestPrototype(stats) {
+        let best = PLANT_PROTOTYPE_MEMORY[1];
+        let bestDist = Infinity;
 
-        const ranked = PLANT_PROTOTYPE_MEMORY.map((proto) => {
-            let sumSq = 0;
-            for (const key of Object.keys(weights)) {
-                const diff = (Number(stats[key] || 0) - proto.features[key]) * weights[key];
-                sumSq += diff * diff;
+        for (const proto of PLANT_PROTOTYPE_MEMORY) {
+            const dHealthy = (stats.healthyPct - proto.healthyPct) * 1.1;
+            const dChlor = (stats.chlorosisPct - proto.chlorosisPct) * 1.3;
+            const dNecro = (stats.necrosisPct - proto.necrosisPct) * 1.65;
+            const dMild = (stats.mildewPct - proto.mildewPct) * 1.35;
+            const dHole = (stats.holePct - proto.holePct) * 2.1;
+            const dExg = ((stats.avgExg || 0) - proto.avgExg) * 0.45;
+
+            const dist = Math.sqrt(
+                dHealthy * dHealthy +
+                dChlor * dChlor +
+                dNecro * dNecro +
+                dMild * dMild +
+                dHole * dHole +
+                dExg * dExg
+            );
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = proto;
             }
-            return {
-                id: proto.id,
-                label: proto.label,
-                status: proto.status,
-                distance: Math.sqrt(sumSq)
-            };
-        }).sort((a, b) => a.distance - b.distance);
+        }
+        return { proto: best, dist: bestDist };
+    }
 
-        const bestMatch = ranked[0];
-        const bestGood = ranked.find(r => r.status === 'buena') || bestMatch;
-        const bestBad = ranked.find(r => r.status === 'mala') || bestMatch;
-        const ratioGood = bestGood.distance + bestBad.distance > 0
-            ? Math.round((bestBad.distance / (bestGood.distance + bestBad.distance)) * 100)
-            : 50;
-
-        return {
-            bestMatch,
-            healthScorePct: ratioGood,
-            prototypeMatch: bestMatch.label
-        };
+    function computeHealthScore(stats) {
+        const penalty =
+            stats.necrosisPct * 2.25 +
+            stats.holePct * 3.8 +
+            stats.chlorosisPct * 1.65 +
+            stats.mildewPct * 1.85 +
+            Math.max(0, 75 - stats.healthyPct) * 0.55;
+        return Math.max(0, Math.min(100, Math.round(100 - penalty)));
     }
 
     /**
-     * Clasificación fitosanitaria determinista basada en memoria de referencia + índices espectrales
-     * (ExG, NGRDI, Clorosis, Necrosis/Roya, Cenicilla y Perforaciones/Hoyos por plagas masticadoras).
+     * Clasifica estadísticas espectrales en una amplia gama diagnóstica:
+     * Excelente -> Bueno -> Medio/Preventivo -> Malo -> Muy Malo/Crítico.
      */
     function classifySpectralStats(stats) {
-        const healthyPct = Number(stats.healthyPct || 0);
-        const chlorosisPct = Number(stats.chlorosisPct || 0);
-        const necrosisPct = Number(stats.necrosisPct || 0);
-        const mildewPct = Number(stats.mildewPct || 0);
-        const holePct = Number(stats.holePct || 0);
-        const fragmentationPct = Number(stats.fragmentationPct || 0);
-        const rustRatio = Number(stats.rustRatio || 0);
-        const avgExg = Number(stats.avgExg || 0);
-        const avgNgrdi = Number(stats.avgNgrdi || 0);
-        const damagedTotalPct = chlorosisPct + necrosisPct + mildewPct + holePct;
+        const s = {
+            healthyPct: Number(stats.healthyPct || 0),
+            chlorosisPct: Number(stats.chlorosisPct || 0),
+            necrosisPct: Number(stats.necrosisPct || 0),
+            mildewPct: Number(stats.mildewPct || 0),
+            holePct: Number(stats.holePct || 0),
+            holeComponents: Number(stats.holeComponents !== undefined ? stats.holeComponents : (stats.holePct >= 4 ? 2 : 0)),
+            fragmentationPct: Number(stats.fragmentationPct || 0),
+            rustRatio: Number(stats.rustRatio || 0),
+            avgExg: Number(stats.avgExg || 0),
+            avgNgrdi: Number(stats.avgNgrdi || 0)
+        };
 
-        const protoResult = matchPrototype({
-            healthyPct, chlorosisPct, necrosisPct, mildewPct, holePct, fragmentationPct, avgExg
-        });
+        const { proto, dist } = matchClosestPrototype(s);
+        const healthScorePct = computeHealthScore(s);
+        const damagedTotalPct = s.necrosisPct + s.chlorosisPct + s.mildewPct + s.holePct;
+        const hasRealHoles = s.holePct >= 4.2 && s.holeComponents >= 2;
 
-        let diagnosis = 'Follaje Vigoroso y Sano';
-        let probableAgent = 'Sin patógenos visibles ni perforaciones';
-        let healthStatus = 'PLANTA SANA (BUEN ESTADO)';
+        let diagnosis = 'Planta Saludable con Buen Vigor Vegetativo';
+        let healthStatus = 'PLANTA BUENA / SALUDABLE';
+        let probableAgent = 'Actividad fotosintética estable sin lesiones patológicas activas';
         let severity = 'healthy';
-        let confidence = Math.min(96, Math.max(70, Math.round(72 + healthyPct * 0.22)));
-        let recommendation = 'Mantener plan de fertilización y riego habitual. Vigor clorofílico óptimo.';
+        let confidence = 84;
+        let recommendation = 'Mantener el plan regular de riego y monitoreo preventivo semanal en campo.';
 
-        if (holePct >= 3.5 || (holePct >= 2.0 && fragmentationPct >= 6.5)) {
-            healthStatus = 'PLANTA CON DAÑO / PLAGA DETECTADA';
+        // 1. MUY MALO / CRÍTICO
+        if (hasRealHoles && s.holePct >= 12 && (s.necrosisPct >= 14 || s.chlorosisPct >= 18)) {
+            diagnosis = 'Plaga Severa Combinada (Perforaciones Múltiples y Necrosis)';
+            healthStatus = 'ESTADO CRÍTICO (MUY MALO)';
+            probableAgent = 'Defoliadores agresivos (gusano cogollero/escarabajos) con infección secundaria en heridas';
+            severity = 'critical';
+            confidence = Math.min(96, Math.round(78 + s.holePct * 0.6 + s.necrosisPct * 0.4));
+            recommendation = 'Intervención inmediata: control biológico nocturno con Bacillus thuringiensis + fungicida preventivo en bordes dañados y retiro de tejido colapsado.';
+        } else if (s.necrosisPct >= 25 || (s.necrosisPct + s.chlorosisPct) >= 56 || s.healthyPct < 28) {
+            diagnosis = s.rustRatio >= 0.34
+                ? 'Estado Crítico: Roya Severa y Defoliación Inminente'
+                : 'Estado Crítico: Necrosis Severa / Declive Fisiológico';
+            healthStatus = 'ESTADO CRÍTICO (MUY MALO)';
+            probableAgent = s.rustRatio >= 0.34
+                ? 'Basidiomiceto avanzado (Puccinia spp. / Roya severa)'
+                : 'Tizón tardío/temprano avanzado o colapso vascular radicular severo';
+            severity = 'critical';
+            confidence = Math.min(96, Math.round(78 + s.necrosisPct * 0.45));
+            recommendation = 'Aislar plantas muy afectadas, podar hojas necróticas fuera del lote, suspender riego por aspersión y aplicar fungicida sistémico autorizado.';
+        // 2. MALO / ATENCIÓN INMEDIATA
+        } else if (hasRealHoles) {
             diagnosis = 'Daño por Plagas Masticadoras / Perforaciones Foliares (Hoyos)';
-            probableAgent = 'Escarabajos crisomélidos, gusanos defoliadores, orugas, hormigas arrieras o babosas';
-            severity = holePct >= 12 || damagedTotalPct >= 30 ? 'critical' : 'warning';
-            confidence = Math.min(96, Math.round(76 + Math.min(20, holePct * 1.1)));
-            recommendation = 'Inspeccionar el envés foliar y tallos buscando orugas, escarabajos o babosas (especialmente al anochecer). Aplicar Bacillus thuringiensis (Bt) para larvas o extracto de Neem + ajo-ají cada 5 días.';
-        } else if (necrosisPct >= 9) {
-            healthStatus = 'PLANTA ENFERMA / DAÑO NECROTICO';
-            if (rustRatio >= 0.35) {
-                diagnosis = 'Roya / Pústulas Foliares Activas (Lesiones Ocre-Anaranjadas)';
-                probableAgent = 'Hongos Pucciniales (Roya del cafeto, maíz o frijol)';
-                severity = necrosisPct >= 20 ? 'critical' : 'warning';
-                confidence = Math.min(95, Math.round(74 + necrosisPct * 0.85));
-                recommendation = 'Podar hojas inferiores con pústulas, mejorar ventilación y aplicar caldo bordelés o biofungicida (Bacillus subtilis / Trichoderma) al atardecer.';
+            healthStatus = 'PLANTA CON DAÑO ACTIVO (MALO)';
+            probableAgent = 'Larvas lepidópteras (Spodoptera/gusanos cortadores), crisomélidos o babosas';
+            severity = s.holePct >= 14 ? 'critical' : 'warning';
+            confidence = Math.min(95, Math.round(74 + s.holePct * 1.1));
+            recommendation = 'Inspeccionar el envés de las hojas al atardecer/noche; aplicar Bacillus thuringiensis (Bt) o extracto de Neem y trampas físicas.';
+        } else if (s.mildewPct >= 14 && (s.healthyPct < 72 || s.necrosisPct >= 3 || s.avgExg < 45)) {
+            diagnosis = 'Oídio (Cenicilla Polvorienta) o Ataque de Trips / Mosca Blanca';
+            healthStatus = s.mildewPct >= 24 ? 'PLANTA ENFERMA SEVERA (MALO)' : 'PLANTA CON DAÑO ACTIVO (MALO)';
+            probableAgent = 'Hongo ectoparásito (Oidium spp.) o succión epidérmica por trips/áfidos';
+            severity = s.mildewPct >= 24 ? 'critical' : 'warning';
+            confidence = Math.min(92, Math.round(70 + s.mildewPct * 0.85));
+            recommendation = 'Mejorar ventilación del dosel, evitar exceso de nitrógeno y aplicar azufre micronizado o jabón potásico en horarios frescos.';
+        } else if (s.necrosisPct >= 12) {
+            if (s.rustRatio >= 0.34) {
+                diagnosis = 'Infección Fúngica Activa: Roya / Pústulas Foliares';
+                healthStatus = 'PLANTA ENFERMA (MALO)';
+                probableAgent = 'Roya foliar (Puccinia / Uromyces) o quemadura mineral avanzada';
+                severity = 'warning';
+                confidence = Math.min(93, Math.round(72 + s.necrosisPct * 0.8));
+                recommendation = 'Reducir humedad foliar, retirar hojas basales infectadas y aplicar fungicida cúprico o triazol según etapa fenológica.';
             } else {
-                diagnosis = 'Necrosis Foliar / Tizón o Antracnosis';
-                probableAgent = 'Patógeno fúngico o bacteriano (Phytophthora, Alternaria o Colletotrichum)';
-                severity = necrosisPct >= 20 ? 'critical' : 'warning';
-                confidence = Math.min(95, Math.round(74 + necrosisPct * 0.85));
-                recommendation = 'Retirar y destruir tejido necrótico, evitar mojar follaje en la noche y aplicar cobre preventivo o biofungicida tras lluvias.';
+                diagnosis = 'Necrosis Foliar Activa (Tizón / Antracnosis)';
+                healthStatus = 'PLANTA ENFERMA (MALO)';
+                probableAgent = 'Alternaria, Phytophthora o Colletotrichum en lesiones necróticas';
+                severity = 'warning';
+                confidence = Math.min(93, Math.round(72 + s.necrosisPct * 0.8));
+                recommendation = 'Aplicar riego únicamente a la raíz, desinfectar herramientas de poda y usar fungicida de contacto/sistémico autorizado.';
             }
-        } else if (mildewPct >= 14) {
-            healthStatus = 'PLANTA CON DAÑO / INFECCIÓN FOLIAR';
-            diagnosis = 'Oídio (Cenicilla Polvorienta) o Daño por Trips / Mosca Blanca';
-            probableAgent = 'Hongo superficial blanquecino o succión de savia en envés';
-            severity = mildewPct >= 26 ? 'critical' : 'warning';
-            confidence = Math.min(92, Math.round(70 + mildewPct * 0.7));
-            recommendation = 'Revisar envés con lupa. Aplicar bicarbonato potásico (5 g/L) o jabón potásico + aceite de Neem en horas frescas.';
-        } else if (chlorosisPct >= 15) {
-            healthStatus = 'PLANTA CON ESTRÉS / CLOROSIS';
-            diagnosis = 'Clorosis Activa (Déficit Nutricional N/Fe/Mg o Virosis)';
-            probableAgent = 'Pérdida de clorofila o estrés radicular / chupadores';
-            severity = chlorosisPct >= 32 ? 'critical' : 'warning';
-            confidence = Math.min(93, Math.round(70 + chlorosisPct * 0.65));
-            recommendation = 'Evaluar hojas afectadas: viejas amarillas = Nitrógeno; brotes nuevos amarillos = Hierro/pH alto. Descartar pulgón o mosca blanca.';
-        } else if (healthyPct < 65 || damagedTotalPct >= 22 || fragmentationPct >= 8.0 || protoResult.bestMatch.status === 'mala') {
-            healthStatus = 'PLANTA CON DAÑO O ESTRÉS DETECTADO';
-            diagnosis = protoResult.bestMatch.status === 'mala'
-                ? protoResult.bestMatch.label.replace('Planta Mala — ', '')
-                : 'Estrés Vegetativo / Degradación Foliar Detectada';
-            probableAgent = 'Patrón foliar anómalo según firmas de referencia en memoria (tejido sano insuficiente o alta fragmentación)';
-            severity = healthyPct < 42 || damagedTotalPct >= 35 ? 'critical' : 'warning';
-            confidence = Math.min(91, Math.max(74, Math.round(75 + (100 - healthyPct) * 0.2)));
-            recommendation = 'El perfil espectral y morfológico coincide con muestras con daño. Inspecciona perforaciones, envés foliar y humedad de raíz antes de aplicar tratamiento correctivo.';
+        } else if (s.chlorosisPct >= 23) {
+            diagnosis = 'Clorosis Moderada a Severa (Déficit Nutricional o Virosis)';
+            healthStatus = 'PLANTA CON ESTRÉS SEVERO (MALO)';
+            probableAgent = 'Deficiencia marcada de Nitrógeno/Magnesio/Hierro, asfixia radicular o virus mosaico';
+            severity = 'warning';
+            confidence = Math.min(92, Math.round(70 + s.chlorosisPct * 0.65));
+            recommendation = 'Verificar drenaje y pH del suelo; aplicar fertilización foliar con quelatos (Fe/Mg) y revisar presencia de vectores (mosca blanca).';
+        // 3. MEDIO / PREVENTIVO
+        } else if (s.chlorosisPct >= 12) {
+            diagnosis = 'Clorosis Inicial / Carencia Nutricional Temprana (N o Fe)';
+            healthStatus = 'ESTADO MEDIO / PREVENTIVO';
+            probableAgent = 'Reducción incipiente de clorofila por falta leve de Nitrógeno, Magnesio o Hierro';
+            severity = 'warning';
+            confidence = Math.min(89, Math.round(68 + s.chlorosisPct * 0.8));
+            recommendation = 'Reforzar nutrición nitrogenada/foliar equilibrada y verificar que no exista encharcamiento en la zona radicular.';
+        } else if (s.necrosisPct >= 5.5) {
+            diagnosis = 'Inicio de Mancha Foliar / Estrés Patogénico Leve';
+            healthStatus = 'ESTADO MEDIO / PREVENTIVO';
+            probableAgent = 'Lesiones focales tempranas (Alternaria/Cercospora leve o roce mecánico)';
+            severity = 'warning';
+            confidence = Math.min(87, Math.round(66 + s.necrosisPct * 1.4));
+            recommendation = 'Retirar manualmente las hojas puntuales con manchas, evitar mojar el follaje y aplicar biofungicida preventivo (Trichoderma/cobre suave).';
+        } else if (s.holePct >= 2.0 && s.holeComponents >= 2) {
+            diagnosis = 'Mordeduras Menores o Daño Mecánico Leve';
+            healthStatus = 'ESTADO MEDIO / PREVENTIVO';
+            probableAgent = 'Insecto masticador ocasional o daño físico leve por viento/granizo';
+            severity = 'warning';
+            confidence = 78;
+            recommendation = 'Monitorear nuevas hojas durante 48 horas; si aparecen más perforaciones, aplicar bioinsecticida preventivo.';
+        } else if (s.avgExg < 27 && (s.chlorosisPct >= 7 || damagedTotalPct >= 14)) {
+            diagnosis = 'Estrés Hídrico o Térmico Leve';
+            healthStatus = 'ESTADO MEDIO / PREVENTIVO';
+            probableAgent = 'Pérdida leve de reflectancia clorofílica por calor excesivo o déficit hídrico';
+            severity = 'warning';
+            confidence = 80;
+            recommendation = 'Ajustar frecuencia de riego en horas frescas (mañana temprano) y evaluar sombreado o cobertura vegetal (mulch).';
+        // 4. ÓPTIMO / EXCELENTE Y BUENO
+        } else if (s.healthyPct >= 78 && s.necrosisPct < 2.8 && s.chlorosisPct < 7 && s.holePct < 1.5 && s.avgExg >= 42) {
+            diagnosis = 'Follaje Excelente y Alto Vigor Clorofílico';
+            healthStatus = 'PLANTA EXCELENTE (ÓPTIMA)';
+            probableAgent = 'Densidad óptima de clorofila, lámina foliar íntegra y cero síntomas patológicos';
+            severity = 'healthy';
+            confidence = Math.min(97, Math.round(80 + (s.healthyPct - 75) * 0.65));
+            recommendation = 'Cultivo en condición óptima. Mantener manejo agronómico actual y monitoreo rutinario.';
+        } else {
+            diagnosis = s.healthyPct >= 62
+                ? 'Planta Saludable con Buen Vigor Vegetativo'
+                : 'Follaje Funcional Estable (Madurez Fisiológica Normal)';
+            healthStatus = 'PLANTA BUENA / SALUDABLE';
+            probableAgent = 'Tejido vegetal funcional con variaciones normales de luz/sombra sin patología activa';
+            severity = 'healthy';
+            confidence = Math.min(94, Math.round(74 + Math.max(0, s.healthyPct - 50) * 0.45));
+            recommendation = 'Planta en buen estado general. Mantener calendario de riego, nutrición base y vigilancia preventiva.';
         }
+
+        // Ajuste sutil de confianza según cercanía a prototipo en memoria local
+        confidence = Math.max(66, Math.min(97, Math.round(confidence - Math.min(10, dist * 0.14))));
 
         return {
             diagnosis,
             healthStatus,
+            healthScorePct,
             probableAgent,
-            prototypeMatch: protoResult.prototypeMatch,
-            healthScorePct: severity === 'healthy' ? Math.max(70, protoResult.healthScorePct) : Math.min(45, protoResult.healthScorePct),
+            prototypeMatch: proto.label,
             severity,
             confidence,
             recommendation,
             metrics: {
-                healthyPct: Number(healthyPct.toFixed(1)),
-                chlorosisPct: Number(chlorosisPct.toFixed(1)),
-                necrosisPct: Number(necrosisPct.toFixed(1)),
-                mildewPct: Number(mildewPct.toFixed(1)),
-                holePct: Number(holePct.toFixed(1)),
-                fragmentationPct: Number(fragmentationPct.toFixed(1)),
-                avgExg: Number(avgExg.toFixed(2)),
-                avgNgrdi: Number(avgNgrdi.toFixed(3))
+                healthyPct: Number(s.healthyPct.toFixed(1)),
+                chlorosisPct: Number(s.chlorosisPct.toFixed(1)),
+                necrosisPct: Number(s.necrosisPct.toFixed(1)),
+                mildewPct: Number(s.mildewPct.toFixed(1)),
+                holePct: Number(s.holePct.toFixed(1)),
+                holeComponents: s.holeComponents,
+                fragmentationPct: Number(s.fragmentationPct.toFixed(1)),
+                avgExg: Number(s.avgExg.toFixed(1)),
+                avgNgrdi: Number(s.avgNgrdi.toFixed(3))
             }
         };
     }
 
     /**
-     * Analiza una imagen base64 en el navegador sin conexión usando segmentación espectral + morfología de perforaciones.
-     * Mapa diagnóstico: verde = tejido sano, ámbar = clorosis, rojo = necrosis/roya, cian = cenicilla, magenta = hoyos/mordeduras.
+     * Clasifica cada pixel de forma inclusiva para iluminación natural (sol + sombra)
+     * sin absorber clorosis amarilla ni manchas marrones/roya dentro de tejido sano.
+     *  0 = Fondo / sombra profunda / cielo / pared / suelo neutro
+     *  1 = Tejido verde sano (clorofila activa)
+     *  2 = Clorosis / amarillamiento
+     *  3 = Necrosis / roya / mancha oscura patológica
+     *  4 = Polvo blanquecino / brillo claro / posible oídio
      */
-    async function analyzeLeafImage(base64Url) {
-        if (typeof document === 'undefined') {
-            throw new Error('Canvas analysis requires browser DOM.');
+    function segmentPixel(r, g, b, a) {
+        if (a < 90) return { cls: 0, exg: 0, ngrdi: 0, isRust: false, bright: 0 };
+
+        const bright = (r + g + b) / 3;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+        const exg = 2 * g - r - b;
+        const ngrdi = (g - r) / (g + r + 1);
+
+        // Fondo muy oscuro (sombra profunda o fondo negro)
+        if (bright < 18) {
+            return { cls: 0, exg, ngrdi, isRust: false, bright };
         }
 
+        // Roya anaranjada/ferrosa y Necrosis marrón (evaluar antes de clorosis para no absorber naranja como amarillo)
+        const isRust = r > g + 22 && r > b + 28 && g >= b && bright >= 35 && bright <= 198;
+        if (
+            isRust ||
+            (r >= g + 14 && g >= b - 3 && bright >= 20 && bright <= 148 && sat >= 0.18)
+        ) {
+            return { cls: 3, exg, ngrdi, isRust, bright };
+        }
+
+        // Clorosis (amarillo cálido o verde-lima pálido, acotado para no capturar naranja/marrón)
+        const yellowStrength = (r + g) * 0.5 - b;
+        if (
+            r >= g - 5 &&
+            r - g <= 26 &&
+            g >= r * 0.74 &&
+            g >= 95 &&
+            yellowStrength >= 20 &&
+            g >= b + 14 &&
+            ngrdi <= 0.045 &&
+            sat >= 0.22
+        ) {
+            return { cls: 2, exg, ngrdi, isRust: false, bright };
+        }
+
+        // Tejido sano verde (incluye verde intenso al sol y verde oliva/oscuro en sombra)
+        if (
+            (g >= r && g > b + 3 && exg >= 3 && bright >= 20 && bright <= 225) ||
+            (g >= r - 2 && g > b + 8 && ngrdi >= -0.025 && sat >= 0.12 && bright >= 22 && bright <= 175)
+        ) {
+            return { cls: 1, exg, ngrdi, isRust: false, bright };
+        }
+
+        // Blanco / gris claro (oídio o fondo claro/brillo especular; el BFS decidirá si es fondo)
+        if (bright >= 170 && sat <= 0.20) {
+            return { cls: 4, exg, ngrdi, isRust: false, bright };
+        }
+
+        return { cls: 0, exg, ngrdi, isRust: false, bright };
+    }
+
+    /**
+     * Detecta perforaciones REALES mediante BFS desde los 4 bordes de la imagen.
+     * Todo espacio conectado al borde exterior (pared, cielo, suelo, huecos entre hojas)
+     * queda marcado como fondo exterior y JAMÁS se cuenta como hoyo.
+     * Solo cavidades interiores completamente cerradas por tejido foliar califican como hoyos.
+     */
+    function detectEnclosedHolePixels(pixelClass, W, H, tissuePixels, brightArr) {
+        const totalPx = W * H;
+        const outerBg = new Uint8Array(totalPx);
+        const holeMask = new Uint8Array(totalPx);
+        const visited = new Uint8Array(totalPx);
+        const queue = new Int32Array(totalPx);
+
+        const isBarrier = (p) => {
+            const c = pixelClass[p];
+            if (c >= 1 && c <= 3) return true;
+            if (c === 4 && brightArr[p] < 185) return true;
+            return false;
+        };
+
+        // 1. BFS 4-conectado desde el perímetro para marcar TODO fondo exterior e inter-foliar
+        let qHead = 0;
+        let qTail = 0;
+        const enqueueOuter = (p) => {
+            if (!outerBg[p] && !isBarrier(p)) {
+                outerBg[p] = 1;
+                queue[qTail++] = p;
+            }
+        };
+
+        for (let x = 0; x < W; x++) {
+            enqueueOuter(x);
+            enqueueOuter((H - 1) * W + x);
+        }
+        for (let y = 0; y < H; y++) {
+            enqueueOuter(y * W);
+            enqueueOuter(y * W + (W - 1));
+        }
+
+        while (qHead < qTail) {
+            const p = queue[qHead++];
+            const x = p % W;
+            const y = (p - x) / W;
+
+            if (x > 0) enqueueOuter(p - 1);
+            if (x < W - 1) enqueueOuter(p + 1);
+            if (y > 0) enqueueOuter(p - W);
+            if (y < H - 1) enqueueOuter(p + W);
+        }
+
+        // 2. Agrupar cavidades interiores cerradas y descartar micro-ruido o huecos enormes entre ramas
+        let holeCount = 0;
+        let holeComponents = 0;
+        const compBuf = new Int32Array(totalPx);
+        const minCompPx = Math.max(6, Math.round(tissuePixels * 0.0005));
+        const maxSingleHolePx = Math.max(85, Math.round(tissuePixels * 0.065));
+
+        for (let i = 0; i < totalPx; i++) {
+            if (outerBg[i] || isBarrier(i) || visited[i]) continue;
+
+            let cHead = 0;
+            let cTail = 0;
+            visited[i] = 1;
+            compBuf[cTail++] = i;
+
+            while (cHead < cTail) {
+                const p = compBuf[cHead++];
+                const x = p % W;
+                const y = (p - x) / W;
+
+                const neighbors = [];
+                if (x > 0) neighbors.push(p - 1);
+                if (x < W - 1) neighbors.push(p + 1);
+                if (y > 0) neighbors.push(p - W);
+                if (y < H - 1) neighbors.push(p + W);
+
+                for (const np of neighbors) {
+                    if (!visited[np] && !outerBg[np] && !isBarrier(np)) {
+                        visited[np] = 1;
+                        compBuf[cTail++] = np;
+                    }
+                }
+            }
+
+            if (cTail >= minCompPx && cTail <= maxSingleHolePx) {
+                holeComponents++;
+                holeCount += cTail;
+                for (let k = 0; k < cTail; k++) {
+                    holeMask[compBuf[k]] = 1;
+                }
+            }
+        }
+
+        return { outerBg, holeMask, holeCount, holeComponents };
+    }
+
+    /**
+     * Analiza una imagen base64/URL usando Canvas 2D y genera overlay espectral + diagnóstico.
+     */
+    function analyzeLeafImage(base64Url) {
         return new Promise((resolve, reject) => {
+            if (typeof Image === 'undefined' || typeof document === 'undefined') {
+                reject(new Error('Canvas API no disponible fuera del navegador.'));
+                return;
+            }
             const img = new Image();
             img.onload = () => {
-                const W = 220;
-                const H = Math.max(120, Math.round((img.height / img.width) * W));
-                const canvas = document.createElement('canvas');
-                canvas.width = W;
-                canvas.height = H;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, W, H);
+                try {
+                    const W = 220;
+                    const H = Math.max(120, Math.round((img.height / (img.width || 1)) * W));
 
-                const frame = ctx.getImageData(0, 0, W, H);
-                const d = frame.data;
-                const total = W * H;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = W;
+                    canvas.height = H;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, W, H);
 
-                // Clases por pixel: 0 = no vegetal/fondo o hueco, 1 = sano, 2 = clorosis, 3 = necrosis/roya, 4 = cenicilla
-                const pixelClass = new Uint8Array(total);
-                let healthyCount = 0;
-                let chlorosisCount = 0;
-                let necrosisCount = 0;
-                let rustOrangeCount = 0;
-                let mildewCount = 0;
-                let exgSum = 0;
-                let ngrdiSum = 0;
-                let tissuePixels = 0;
+                    const imgData = ctx.getImageData(0, 0, W, H);
+                    const data = imgData.data;
+                    const totalPx = W * H;
 
-                for (let p = 0; p < total; p++) {
-                    const i = p * 4;
-                    const r = d[i], g = d[i + 1], b = d[i + 2];
-                    const exg = (2 * g) - r - b;
-                    const ngrdi = (g - r) / (g + r + 1);
-                    const brightness = (r + g + b) / 3;
-                    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+                    const pixelClass = new Uint8Array(totalPx);
+                    const brightArr = new Uint8Array(totalPx);
+                    let healthyCount = 0;
+                    let chlorosisCount = 0;
+                    let necrosisCount = 0;
+                    let rustCount = 0;
+                    let sumExg = 0;
+                    let sumNgrdi = 0;
 
-                    if (brightness > 244 || brightness < 12) continue;
+                    for (let p = 0; p < totalPx; p++) {
+                        const i = p * 4;
+                        const seg = segmentPixel(data[i], data[i + 1], data[i + 2], data[i + 3]);
+                        pixelClass[p] = seg.cls;
+                        brightArr[p] = Math.min(255, Math.max(0, Math.round(seg.bright)));
 
-                    // 1. Tejido verde vigoroso sano
-                    if (exg > 15 && g > r && g >= b && ngrdi > 0.01) {
-                        pixelClass[p] = 1;
-                        healthyCount++;
-                        tissuePixels++;
-                        exgSum += exg;
-                        ngrdiSum += ngrdi;
-                        d[i + 1] = Math.min(255, g + 16);
-                        continue;
-                    }
-
-                    // 2. Clorosis amarilla
-                    if (r > 95 && g > 85 && (r - b) > 22 && g >= b + 10 && r >= g - 12) {
-                        pixelClass[p] = 2;
-                        chlorosisCount++;
-                        tissuePixels++;
-                        exgSum += exg;
-                        ngrdiSum += ngrdi;
-                        d[i] = 245; d[i + 1] = 175; d[i + 2] = 25;
-                        continue;
-                    }
-
-                    // 3. Necrosis / Roya / Tizón / Manchas marrón u oscuras
-                    const isBrownOrRust = (r > g + 6 && r > b + 12) || (r > 85 && g > 40 && g < 145 && b < 95 && r >= g);
-                    const isDarkLesion = (brightness < 95 && chroma > 8 && g <= r + 4 && exg < 10);
-                    if (isBrownOrRust || isDarkLesion) {
-                        pixelClass[p] = 3;
-                        necrosisCount++;
-                        tissuePixels++;
-                        if (r > g * 1.18 && g > b * 1.15 && brightness > 65) rustOrangeCount++;
-                        exgSum += exg;
-                        ngrdiSum += ngrdi;
-                        d[i] = 232; d[i + 1] = 52; d[i + 2] = 52;
-                        continue;
-                    }
-
-                    // 4. Manchas cenizas / blanquecinas (Oídio / raspado) - se validan dentro del envolvente foliar más abajo
-                    if (chroma < 24 && brightness >= 145 && brightness <= 232) {
-                        pixelClass[p] = 4;
-                    }
-                }
-
-                // Análisis espacial de envolvente de la hoja para detectar HOYOS / PERFORACIONES interiores
-                const rowMinX = new Int16Array(H).fill(W);
-                const rowMaxX = new Int16Array(H).fill(-1);
-                const colMinY = new Int16Array(W).fill(H);
-                const colMaxY = new Int16Array(W).fill(-1);
-
-                for (let y = 0; y < H; y++) {
-                    for (let x = 0; x < W; x++) {
-                        const cls = pixelClass[y * W + x];
-                        if (cls >= 1 && cls <= 3) {
-                            if (x < rowMinX[y]) rowMinX[y] = x;
-                            if (x > rowMaxX[y]) rowMaxX[y] = x;
-                            if (y < colMinY[x]) colMinY[x] = y;
-                            if (y > colMaxY[x]) colMaxY[x] = y;
-                        }
-                    }
-                }
-
-                let holeCount = 0;
-                let interiorGapTransitions = 0;
-
-                for (let y = 1; y < H - 1; y++) {
-                    if (rowMaxX[y] - rowMinX[y] < 12) continue;
-                    let prevInsideNonZero = false;
-
-                    for (let x = rowMinX[y] + 1; x < rowMaxX[y]; x++) {
-                        const p = y * W + x;
-                        const cls = pixelClass[p];
-                        const enclosedVert = colMaxY[x] > y && colMinY[x] < y;
-
-                        if (cls === 4 && enclosedVert) {
-                            // Diferenciar perforación blanca brillante vs cenicilla superficial grisácea
-                            const i = p * 4;
-                            const bright = (d[i] + d[i + 1] + d[i + 2]) / 3;
-                            if (bright >= 210) {
-                                holeCount++;
-                                d[i] = 217; d[i + 1] = 70; d[i + 2] = 239; // Magenta: agujero / mordedura
-                            } else {
-                                mildewCount++;
-                                tissuePixels++;
-                                d[i] = 56; d[i + 1] = 189; d[i + 2] = 248; // Cian: cenicilla
+                        if (seg.cls >= 1 && seg.cls <= 3) {
+                            sumExg += seg.exg;
+                            sumNgrdi += seg.ngrdi;
+                            if (seg.cls === 1) healthyCount++;
+                            else if (seg.cls === 2) chlorosisCount++;
+                            else if (seg.cls === 3) {
+                                necrosisCount++;
+                                if (seg.isRust) rustCount++;
                             }
-                            if (prevInsideNonZero) interiorGapTransitions++;
-                            prevInsideNonZero = false;
-                            continue;
-                        }
-
-                        if (cls === 0 && enclosedVert) {
-                            // Hueco interior que deja ver fondo (blanco, cielo o fondo oscuro detrás de la hoja)
-                            holeCount++;
-                            const i = p * 4;
-                            d[i] = 217; d[i + 1] = 70; d[i + 2] = 239;
-                            if (prevInsideNonZero) interiorGapTransitions++;
-                            prevInsideNonZero = false;
-                        } else if (cls >= 1 && cls <= 3) {
-                            if (!prevInsideNonZero) interiorGapTransitions++;
-                            prevInsideNonZero = true;
                         }
                     }
+
+                    // Descartar suelo/maceta marrón en bordes si NO toca ningún tejido verde/amarillo
+                    const visitedSoil = new Uint8Array(totalPx);
+                    const soilQueue = new Int32Array(totalPx);
+                    for (let p = 0; p < totalPx; p++) {
+                        if (pixelClass[p] !== 3 || visitedSoil[p]) continue;
+                        const x0 = p % W;
+                        const y0 = (p - x0) / W;
+                        if (x0 !== 0 && x0 !== W - 1 && y0 !== 0 && y0 !== H - 1) continue;
+
+                        let sHead = 0;
+                        let sTail = 0;
+                        let touchesLeaf = false;
+                        visitedSoil[p] = 1;
+                        soilQueue[sTail++] = p;
+
+                        while (sHead < sTail) {
+                            const cp = soilQueue[sHead++];
+                            const cx = cp % W;
+                            const cy = (cp - cx) / W;
+                            const nbs = [];
+                            if (cx > 0) nbs.push(cp - 1);
+                            if (cx < W - 1) nbs.push(cp + 1);
+                            if (cy > 0) nbs.push(cp - W);
+                            if (cy < H - 1) nbs.push(cp + W);
+
+                            for (const np of nbs) {
+                                if (pixelClass[np] === 1 || pixelClass[np] === 2) {
+                                    touchesLeaf = true;
+                                } else if (pixelClass[np] === 3 && !visitedSoil[np]) {
+                                    visitedSoil[np] = 1;
+                                    soilQueue[sTail++] = np;
+                                }
+                            }
+                        }
+
+                        if (!touchesLeaf) {
+                            for (let k = 0; k < sTail; k++) {
+                                pixelClass[soilQueue[k]] = 0;
+                                necrosisCount--;
+                            }
+                        }
+                    }
+                    necrosisCount = Math.max(0, necrosisCount);
+
+                    const rawTissue = healthyCount + chlorosisCount + necrosisCount;
+                    if (rawTissue < Math.max(40, totalPx * 0.015)) {
+                        resolve({
+                            diagnosis: 'Sin Tejido Vegetal Suficiente Detectado',
+                            healthStatus: 'IMAGEN NO FOLIAR O MUY LEJANA',
+                            healthScorePct: 0,
+                            probableAgent: 'La fotografía no contiene suficiente área de hojas para análisis espectral confiable',
+                            prototypeMatch: 'Sin coincidencia foliar',
+                            severity: 'warning',
+                            confidence: 45,
+                            recommendation: 'Acércate más a la planta o enfoca directamente las hojas con buena luz natural para obtener un diagnóstico preciso.',
+                            metrics: { healthyPct: 0, chlorosisPct: 0, necrosisPct: 0, mildewPct: 0, holePct: 0, holeComponents: 0, fragmentationPct: 0, avgExg: 0, avgNgrdi: 0 },
+                            overlayDataUrl: canvas.toDataURL('image/png')
+                        });
+                        return;
+                    }
+
+                    const { outerBg, holeMask, holeCount, holeComponents } =
+                        detectEnclosedHolePixels(pixelClass, W, H, rawTissue, brightArr);
+
+                    // Solo contar posibles zonas blanquecinas (oídio/brillo) que NO son fondo exterior
+                    let mildewCount = 0;
+                    for (let p = 0; p < totalPx; p++) {
+                        if (pixelClass[p] === 4 && !outerBg[p] && !holeMask[p] && brightArr[p] < 240) {
+                            mildewCount++;
+                        }
+                    }
+
+                    // Descuento de brillo especular sobre hojas muy sanas
+                    const rawHealthyShare = (healthyCount / rawTissue) * 100;
+                    const avgExg = sumExg / rawTissue;
+                    const avgNgrdi = sumNgrdi / rawTissue;
+                    if (rawHealthyShare >= 75 && avgExg >= 42 && mildewCount / (rawTissue + mildewCount) < 0.08) {
+                        mildewCount = 0;
+                    }
+
+                    // Fragmentación foliar (transiciones horizontales dentro de banda central)
+                    let transitions = 0;
+                    let rowChecks = 0;
+                    for (let y = Math.round(H * 0.25); y < Math.round(H * 0.75); y += 2) {
+                        let prev = 0;
+                        for (let x = 0; x < W; x++) {
+                            const cur = pixelClass[y * W + x] > 0 ? 1 : 0;
+                            if (x > 0 && cur !== prev) transitions++;
+                            prev = cur;
+                            rowChecks++;
+                        }
+                    }
+                    const fragmentationPct = rowChecks > 0 ? (transitions / rowChecks) * 100 : 0;
+
+                    const totalAnalyzed = rawTissue + mildewCount + holeCount;
+                    const stats = {
+                        healthyPct: (healthyCount / totalAnalyzed) * 100,
+                        chlorosisPct: (chlorosisCount / totalAnalyzed) * 100,
+                        necrosisPct: (necrosisCount / totalAnalyzed) * 100,
+                        mildewPct: (mildewCount / totalAnalyzed) * 100,
+                        holePct: (holeCount / totalAnalyzed) * 100,
+                        holeComponents,
+                        fragmentationPct,
+                        rustRatio: necrosisCount > 0 ? rustCount / necrosisCount : 0,
+                        avgExg,
+                        avgNgrdi
+                    };
+
+                    const report = classifySpectralStats(stats);
+
+                    // Generar overlay visual limpio: solo pinta daño real detectado
+                    const outImg = ctx.createImageData(W, H);
+                    const out = outImg.data;
+                    const paintHoles = holeCount > 0 && holeComponents >= 2;
+
+                    for (let p = 0; p < totalPx; p++) {
+                        const i = p * 4;
+                        const r = data[i], g = data[i + 1], b = data[i + 2];
+                        const cls = pixelClass[p];
+
+                        if (paintHoles && holeMask[p]) {
+                            // Magenta nítido únicamente sobre perforaciones interiores reales
+                            out[i] = 225; out[i + 1] = 29; out[i + 2] = 72; out[i + 3] = 255;
+                        } else if (cls === 1) {
+                            // Verde realzado sutil en tejido sano
+                            out[i] = Math.round(r * 0.78);
+                            out[i + 1] = Math.min(255, Math.round(g * 0.78 + 50));
+                            out[i + 2] = Math.round(b * 0.78);
+                            out[i + 3] = 255;
+                        } else if (cls === 2) {
+                            // Ámbar suave en clorosis
+                            out[i] = Math.min(255, Math.round(r * 0.5 + 125));
+                            out[i + 1] = Math.min(255, Math.round(g * 0.5 + 95));
+                            out[i + 2] = Math.round(b * 0.35);
+                            out[i + 3] = 255;
+                        } else if (cls === 3) {
+                            // Rojo-naranja alerta en necrosis / roya
+                            out[i] = Math.min(255, Math.round(r * 0.4 + 150));
+                            out[i + 1] = Math.round(g * 0.25);
+                            out[i + 2] = Math.round(b * 0.25);
+                            out[i + 3] = 255;
+                        } else if (cls === 4 && !outerBg[p] && !holeMask[p] && report.metrics.mildewPct >= 14) {
+                            // Violeta suave solo si hay oídio significativo
+                            out[i] = 168; out[i + 1] = 85; out[i + 2] = 247; out[i + 3] = 255;
+                        } else {
+                            // Fondo exterior / espacio entre hojas intacto y atenuado
+                            out[i] = Math.round(r * 0.85);
+                            out[i + 1] = Math.round(g * 0.85);
+                            out[i + 2] = Math.round(b * 0.85);
+                            out[i + 3] = 255;
+                        }
+                    }
+
+                    ctx.putImageData(outImg, 0, 0);
+                    report.overlayDataUrl = canvas.toDataURL('image/png');
+                    resolve(report);
+                } catch (err) {
+                    reject(err);
                 }
-
-                ctx.putImageData(frame, 0, 0);
-                const denom = Math.max(1, tissuePixels + holeCount);
-                const leafDenom = Math.max(1, tissuePixels);
-                const fragmentationPct = (interiorGapTransitions / Math.max(1, tissuePixels)) * 100;
-
-                const result = classifySpectralStats({
-                    healthyPct: (healthyCount / denom) * 100,
-                    chlorosisPct: (chlorosisCount / denom) * 100,
-                    necrosisPct: (necrosisCount / denom) * 100,
-                    mildewPct: (mildewCount / denom) * 100,
-                    holePct: (holeCount / denom) * 100,
-                    fragmentationPct,
-                    rustRatio: necrosisCount > 0 ? rustOrangeCount / necrosisCount : 0,
-                    avgExg: exgSum / leafDenom,
-                    avgNgrdi: ngrdiSum / leafDenom
-                });
-
-                resolve({
-                    ...result,
-                    heatmapUrl: canvas.toDataURL('image/png'),
-                    analyzedOffline: true
-                });
             };
-            img.onerror = () => reject(new Error('No se pudo decodificar la imagen en Edge Vision.'));
+            img.onerror = () => reject(new Error('No se pudo decodificar la imagen para Edge Vision.'));
             img.src = base64Url;
         });
     }
@@ -377,6 +722,8 @@
     return {
         PLANT_PROTOTYPE_MEMORY,
         classifySpectralStats,
+        detectEnclosedHolePixels,
+        segmentPixel,
         analyzeLeafImage
     };
 }));
