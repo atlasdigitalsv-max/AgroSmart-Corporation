@@ -13,23 +13,23 @@
     <div id="navbar-container"></div>
 
     <div class="container mt-4 animate-slide-up">
-        <div class="d-flex justify-content-between align-items-center mb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <h1 class="dashboard-title m-0" style="text-align: left;">Administración</h1>
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <!-- User Profile Summary Section -->
-                <div id="self-profile-section" class="d-flex align-items-center gap-3 p-2 px-3 bg-white shadow-sm border rounded-4 animate-slide-right">
-                    <div class="chat-avatar m-0 bg-warning text-dark border border-warning" id="self-avatar" style="width: 38px; height: 38px; font-size: 14px; font-weight: bold;">?</div>
-                    <div class="d-none d-md-block">
+                <div id="self-profile-section" class="d-flex align-items-center gap-2 p-2 px-3 bg-white shadow-sm border rounded-4 animate-slide-right">
+                    <div class="chat-avatar m-0 bg-dark text-white border" id="self-avatar" style="width: 38px; height: 38px; font-size: 14px; font-weight: bold;">?</div>
+                    <div class="d-none d-sm-block">
                         <div class="fw-bold small text-main line-clamp-1" id="self-email">...</div>
                         <div id="self-role-badge">...</div>
                     </div>
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
-                    <button id="btn-manage-orgs" class="btn-agro-light px-4 py-2 shadow-sm border-0 d-none" style="border-radius: var(--border-radius-pill); font-size: 14px;">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button id="btn-manage-orgs" class="btn-agro-light px-3 py-2 shadow-sm border-0 d-none" style="border-radius: var(--border-radius-pill); font-size: 14px;">
                         <i class="bi bi-list-task me-2"></i>Gestionar Cooperativas
                     </button>
-                    <button id="btn-new-org" class="btn-agro-primary px-4 py-2 shadow-sm border-0 d-none" style="border-radius: var(--border-radius-pill); font-size: 14px;">
+                    <button id="btn-new-org" class="btn-agro-primary px-3 py-2 shadow-sm border-0 d-none" style="border-radius: var(--border-radius-pill); font-size: 14px;">
                         <i class="bi bi-plus-circle me-2"></i>Nueva Cooperativa
                     </button>
                     <div class="status-badge status-active">Sistema Activo</div>
@@ -200,19 +200,19 @@
                     const avatarContent = u.avatar_url ? `<img src="${u.avatar_url}" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">` : (u.full_name || u.email || '?')[0].toUpperCase();
 
                     return `
-                        <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-light user-row-item hover-bg-light transition-all">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="chat-avatar m-0 shadow-sm d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; font-size: 14px; background: var(--primary-color); overflow:hidden; padding:0;">${avatarContent}</div>
-                                <div>
-                                    <div class="d-flex align-items-center flex-wrap">
-                                        <strong class="text-main">${u.full_name || u.email || 'Sin Email'}</strong>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom border-light user-row-item hover-bg-light transition-all">
+                            <div class="d-flex align-items-center gap-3" style="min-width: 0; flex: 1 1 220px;">
+                                <div class="chat-avatar m-0 shadow-sm d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 14px; background: var(--primary-color); overflow:hidden; padding:0;">${avatarContent}</div>
+                                <div style="min-width: 0;">
+                                    <div class="d-flex align-items-center flex-wrap gap-1">
+                                        <strong class="text-main text-break">${u.full_name || u.email || 'Sin Email'}</strong>
                                         ${roleMark} ${orgBadge}
                                     </div>
                                     <div class="small text-muted mt-1">Ingreso: ${dDate} • ${userCrops.length} cultivos</div>
                                 </div>
                             </div>
-                            <div class="d-flex gap-2">
-                                ${canManage ? `<a href="admin_user_detail.html?id=${u.id}" class="btn btn-sm btn-outline-primary px-3 rounded-pill" style="font-size: 12px;">Gestionar</a>` : `<a href="chat_detail.html?id=${u.id}" class="btn btn-sm btn-outline-secondary px-3 rounded-pill" style="font-size: 12px;"><i class="bi bi-chat-dots"></i> Contactar</a>`}
+                            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                                ${canManage ? `<a href="admin_user_detail.html?id=${u.id}" class="btn btn-sm btn-outline-success px-3 rounded-pill" style="font-size: 12px;">Gestionar</a>` : `<a href="chat_detail.html?id=${u.id}" class="btn btn-sm btn-outline-secondary px-3 rounded-pill" style="font-size: 12px;"><i class="bi bi-chat-dots"></i> Contactar</a>`}
                                 ${canDelete ? `<button onclick="deleteUser('${u.id}')" class="btn btn-sm btn-outline-danger px-3 rounded-pill" style="font-size: 12px;"><i class="bi bi-trash"></i></button>` : ''}
                             </div>
                         </div>
@@ -450,12 +450,12 @@
                     const icon = isPayment ? '<i class="bi bi-cash-stack text-success fs-4"></i>' : '<i class="bi bi-person-lines-fill text-primary fs-4"></i>';
 
                     reqHtml += `
-                        <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-light hover-bg-light transition-all">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="bg-light p-3 rounded-circle shadow-sm">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom border-light hover-bg-light transition-all">
+                            <div class="d-flex align-items-center gap-3" style="min-width: 0; flex: 1 1 240px;">
+                                <div class="bg-light p-3 rounded-circle shadow-sm flex-shrink-0">
                                     ${icon}
                                 </div>
-                                <div>
+                                <div style="min-width: 0;">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <strong class="text-main">${r.title}</strong>
                                         <span class="badge ${slaColor} rounded-pill" style="font-size: 10px;">${slaText}</span>

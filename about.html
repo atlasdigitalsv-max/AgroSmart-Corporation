@@ -74,13 +74,36 @@
         }
 
         .team-avatar {
-            width: 120px;
-            height: 120px;
+            width: 118px;
+            height: 118px;
             border-radius: 50%;
             object-fit: cover;
-            border: 4px solid white;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-            margin-bottom: 15px;
+            border: 3px solid #ffffff;
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+            margin-bottom: 12px;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            cursor: pointer;
+        }
+
+        .team-member-card {
+            cursor: pointer;
+            padding: 16px 10px;
+            border-radius: 20px;
+            transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+            border: 1px solid transparent;
+        }
+
+        .team-member-card:hover {
+            background: rgba(255, 255, 255, 0.9);
+            border-color: #e2e8f0;
+            box-shadow: 0 12px 26px -12px rgba(15, 23, 42, 0.12);
+            transform: translateY(-4px);
+        }
+
+        .team-member-card:hover .team-avatar {
+            transform: scale(1.05);
+            border-color: #10b981;
+            box-shadow: 0 12px 28px rgba(16, 185, 129, 0.24);
         }
     </style>
     <link rel="manifest" href="manifest.json">
@@ -355,46 +378,9 @@
             </div>
         </div>
         <div class="text-center mb-5 animate-slide-up animate-delay-2">
-            <h2 class="fw-bold mb-5">Nuestra Identidad: El Equipo Humano</h2>
-            <div class="row g-4 justify-content-center">
-                <!-- Miembros actualizados del equipo -->
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Carranza.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Bryan+Carranza&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0">Brayan Isaac Carranza Amaya</h6>
-                    <p class="small text-muted">Gestor Backend</p>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Nefta.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Neftaly+Fuentes&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0"> Jeremias Neftaly Fuentes Mendez</h6>
-                    <p class="small text-muted">Espec. Infraestructura</p>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Toño.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Kevin+Antonio&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0">Kevin Antonio Castro Araujo</h6>
-                    <p class="small text-muted">Integrador Full Stack</p>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Omar.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Omar+David&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0">Omar David Ventura Cruz</h6>
-                    <p class="small text-muted">Backend Specialist</p>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Adaly.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Adaly+Campos&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0">Brayan Adaly Campos Martinez</h6>
-                    <p class="small text-muted">Frontend Dev</p>
-                </div>
-                <div class="col-6 col-md-4 col-lg-2">
-                    <img src="img/Yensi.JPG" class="team-avatar"
-                        onerror="this.src='https://ui-avatars.com/api/?name=Yensi+Valladares&background=1a4d2e&color=fff'">
-                    <h6 class="fw-bold m-0">Yensi Elizabeth Valladares Ventura</h6>
-                    <p class="small text-muted">Desarrolladora Frontend</p>
-                </div>
-            </div>
+            <h2 class="fw-bold mb-2">Nuestra Identidad: El Equipo Humano</h2>
+            <p class="text-muted small mb-5">Haz clic en la fotografía de cada integrante para conocer su cargo y especialidad en AgroSmart</p>
+            <div class="row g-3 g-md-4 justify-content-center" id="team-hierarchy-grid"></div>
         </div>
     </main>
 
@@ -412,12 +398,168 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/config.js"></script>
     <script src="js/database.js"></script>
     <script src="js/layout.js"></script>
     <script>
+        const TEAM_MEMBERS = [
+            {
+                id: 'kevin',
+                rank: 1,
+                name: 'Kevin Antonio Castro Araujo',
+                role: 'Integrador Full Stack',
+                levelBadge: 'Líder Técnico & Arquitectura',
+                photo: 'img/Toño.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Kevin+Antonio&background=0f172a&color=fff',
+                specialty: 'Arquitectura integral Full Stack, orquestación de módulos de Inteligencia Artificial, telemetría geoespacial, motores agronómicos y cohesión completa entre Frontend y Backend.',
+                highlights: [
+                    'Integración punta a punta entre interfaz, servicios en la nube y APIs satelitales/climáticas.',
+                    'Diseño de módulos inteligentes (Agro IA, Asistente Jarvis, AgroDrones y motor FAO-56).',
+                    'Aseguramiento de rendimiento, seguridad y fluidez operativa en todo el sistema.'
+                ]
+            },
+            {
+                id: 'neftaly',
+                rank: 2,
+                name: 'Jeremias Neftaly Fuentes Mendez',
+                role: 'Espec. Infraestructura',
+                levelBadge: 'Infraestructura & Cloud',
+                photo: 'img/Nefta.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Neftaly+Fuentes&background=065f46&color=fff',
+                specialty: 'Especialista en infraestructura, despliegue en la nube, disponibilidad del sistema, redes y configuración de entornos seguros para operación continua.',
+                highlights: [
+                    'Administración de arquitectura de servidores, hosting y disponibilidad de servicios.',
+                    'Optimización de latencia, caché, resiliencia offline y continuidad operativa (ISO 27001).',
+                    'Soporte técnico de despliegue, entornos CI/CD y control de acceso.'
+                ]
+            },
+            {
+                id: 'carranza',
+                rank: 3,
+                name: 'Brayan Isaac Carranza Amaya',
+                role: 'Gestor Backend',
+                levelBadge: 'Gestión Backend & Datos',
+                photo: 'img/Carranza.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Brayan+Carranza&background=0f172a&color=fff',
+                specialty: 'Gestión de lógica del lado del servidor, modelado de base de datos, flujos transaccionales y coordinación de módulos de autenticación y usuarios.',
+                highlights: [
+                    'Estructuración de tablas relacionales, roles jerárquicos y control de licencias.',
+                    'Gestión de reglas de negocio para parcelas, suscripciones y solicitudes.',
+                    'Mantenimiento de integridad y trazabilidad de registros en Supabase y almacenamiento local.'
+                ]
+            },
+            {
+                id: 'omar',
+                rank: 4,
+                name: 'Omar David Ventura Cruz',
+                role: 'Backend Specialist',
+                levelBadge: 'Servicios & Seguridad',
+                photo: 'img/Omar.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Omar+David&background=065f46&color=fff',
+                specialty: 'Especialista Backend enfocado en consultas optimizadas, procesamiento de datos agronómicos, validaciones de seguridad y endpoints confiables.',
+                highlights: [
+                    'Implementación de consultas seguras, filtrado por país/cooperativa y políticas de acceso.',
+                    'Procesamiento de bitácoras de abono, calendario lunar y reportes de desempeño.',
+                    'Validación y consistencia de datos entre servicios locales y en tiempo real.'
+                ]
+            },
+            {
+                id: 'adaly',
+                rank: 5,
+                name: 'Brayan Adaly Campos Martinez',
+                role: 'Frontend Dev',
+                levelBadge: 'Desarrollo Frontend',
+                photo: 'img/Adaly.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Adaly+Campos&background=0f172a&color=fff',
+                specialty: 'Desarrollo Frontend orientado a componentes dinámicos, formularios interactivos y conexión fluida de vistas con los datos del agricultor.',
+                highlights: [
+                    'Construcción de componentes interactivos, modales y controles de formularios.',
+                    'Implementación de vistas operativas para gestión de cultivos, tablas y métricas.',
+                    'Optimización de interacción cliente y compatibilidad en navegadores modernos.'
+                ]
+            },
+            {
+                id: 'yensi',
+                rank: 6,
+                name: 'Yensi Elizabeth Valladares Ventura',
+                role: 'Desarrolladora Frontend',
+                levelBadge: 'UI/UX & Diseño Responsivo',
+                photo: 'img/Yensi.JPG',
+                fallback: 'https://ui-avatars.com/api/?name=Yensi+Valladares&background=065f46&color=fff',
+                specialty: 'Desarrollo Frontend centrado en experiencia de usuario (UX), estética minimalista, jerarquía visual y adaptabilidad en móviles, tablets y escritorio.',
+                highlights: [
+                    'Diseño de interfaces limpias, coherentes y fáciles de usar para productores en campo.',
+                    'Estilización visual de tarjetas, navegación y presentación de información clave.',
+                    'Cuidado de accesibilidad, legibilidad y respuesta visual en distintas resoluciones.'
+                ]
+            }
+        ];
+
+        function renderTeamGrid() {
+            const grid = document.getElementById('team-hierarchy-grid');
+            if (!grid) return;
+            grid.innerHTML = TEAM_MEMBERS.map((m, idx) => `
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="team-member-card h-100 d-flex flex-column align-items-center"
+                         role="button"
+                         tabindex="0"
+                         aria-label="Ver especialidad de ${m.name}"
+                         onclick="openTeamMemberModal(${idx})"
+                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTeamMemberModal(${idx});}">
+                        <img src="${m.photo}"
+                             alt="${m.name}"
+                             class="team-avatar"
+                             onerror="this.onerror=null; this.src='${m.fallback}';">
+                        <h6 class="fw-bold m-0 mb-1 text-dark" style="font-size: 0.92rem;">${m.name}</h6>
+                        <p class="small text-muted mb-2">${m.role}</p>
+                        <span class="mt-auto badge rounded-pill bg-light text-dark border px-2 py-1" style="font-size: 10px;">
+                            <i class="bi bi-person-vcard text-success me-1"></i>Ver función
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.openTeamMemberModal = function(idx) {
+            const m = TEAM_MEMBERS[idx];
+            if (!m || typeof Swal === 'undefined') return;
+            Swal.fire({
+                width: 500,
+                showCloseButton: true,
+                confirmButtonText: 'Cerrar',
+                confirmButtonColor: '#10b981',
+                html: `
+                    <div class="text-center pt-1">
+                        <div class="mb-3">
+                            <img src="${m.photo}"
+                                 alt="${m.name}"
+                                 style="width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px solid #10b981; box-shadow: 0 10px 24px rgba(16, 185, 129, 0.22);"
+                                 onerror="this.onerror=null; this.src='${m.fallback}';">
+                        </div>
+                        <span class="badge rounded-pill px-3 py-1 mb-2" style="background: #0f172a; color: #ffffff; font-size: 11px; letter-spacing: 0.4px;">
+                            ${m.levelBadge}
+                        </span>
+                        <h4 class="fw-bold text-dark mb-1">${m.name}</h4>
+                        <div class="fw-semibold text-success mb-3">${m.role}</div>
+                        <div class="text-start p-3 rounded-4 bg-light border mb-3 small text-dark">
+                            <div class="fw-bold text-uppercase text-muted mb-1" style="font-size: 11px; letter-spacing: 0.5px;">Especialidad</div>
+                            <p class="mb-0">${m.specialty}</p>
+                        </div>
+                        <div class="text-start small text-muted">
+                            <div class="fw-bold text-uppercase text-dark mb-2" style="font-size: 11px; letter-spacing: 0.5px;">Funciones Clave en AgroSmart</div>
+                            <ul class="ps-3 mb-0">
+                                ${m.highlights.map(h => `<li class="mb-1">${h}</li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                `
+            });
+        };
+
         document.addEventListener('DOMContentLoaded', () => {
+            renderTeamGrid();
             if (window.initLayout) window.initLayout('about');
         });
     </script>

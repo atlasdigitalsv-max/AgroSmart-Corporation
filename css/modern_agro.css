@@ -17,51 +17,51 @@
 }
 
 :root {
-    /* AgroSmart Clean Glassmorphism Palette */
-    --bg-color: #f3f6f2;  /* Soft sage background */
-    --card-bg: rgba(255, 255, 255, 0.55); /* Light glass panels */
-    --card-border: rgba(160, 174, 169, 0.6);
-    --primary-color: #2f855a; /* Emerald green */
-    --primary-hover: #276749;
-    --secondary-color: rgba(185, 245, 197, 0.6);
-    --accent-color: #68d391;
-    --text-main: #1f2937; 
-    --text-muted: #4a5568; 
-    --heading-color: #1a202c;
-    --text-contrast: #1f2937;
-    --border-color: rgba(156, 163, 175, 0.4); /* Softer borders */
-    
+    /* AgroSmart Unified Minimalist Palette (Emerald & Obsidian Slate) */
+    --bg-color: #f4f7f5;
+    --card-bg: rgba(255, 255, 255, 0.96);
+    --card-border: rgba(226, 232, 240, 0.95);
+    --primary-color: #10b981;
+    --primary-hover: #059669;
+    --secondary-color: rgba(16, 185, 129, 0.12);
+    --accent-color: #0f172a;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --heading-color: #0f172a;
+    --text-contrast: #1e293b;
+    --border-color: #e2e8f0;
+
     /* Clean UI Utilities */
-    --border-radius: 20px;
+    --border-radius: 18px;
     --border-radius-pill: 9999px;
-    --box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
-    --box-shadow-hover: 0 30px 60px -20px rgba(47, 133, 90, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.9) inset;
-    --transition-speed: 0.4s;
-    --glass-blur: blur(14px);
+    --box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.08);
+    --box-shadow-hover: 0 18px 36px -14px rgba(16, 185, 129, 0.16);
+    --transition-speed: 0.25s;
+    --glass-blur: blur(10px);
 
     /* Button / status colors */
-    --success-bg: #22c55e;
-    --success-border: #16a34a;
-    --success-soft-bg: rgba(34, 197, 94, 0.12);
-    --success-soft-text: #166534;
+    --success-bg: #10b981;
+    --success-border: #059669;
+    --success-soft-bg: rgba(16, 185, 129, 0.12);
+    --success-soft-text: #065f46;
     --danger-bg: #ef4444;
     --danger-border: #dc2626;
-    --navbar-bg: rgba(255, 255, 255, 1);
-    --navbar-border: rgba(226, 232, 240, 0.7);
+    --navbar-bg: rgba(255, 255, 255, 0.96);
+    --navbar-border: #e2e8f0;
 
     /* Agro variants */
     --agro-primary: #10b981;
     --agro-primary-hover: #059669;
-    --agro-outline-border: rgba(16, 185, 129, 0.3);
+    --agro-outline-border: rgba(16, 185, 129, 0.35);
     --agro-light-bg: rgba(16, 185, 129, 0.08);
 
     /* Input / form background helpers */
-    --input-bg: rgba(255, 255, 255, 0.92);
-    --input-bg-focus: rgba(255, 255, 255, 1);
+    --input-bg: #ffffff;
+    --input-bg-focus: #ffffff;
 
-    /* Secondary button background (for Bootstrap secondary buttons) */
-    --button-secondary-bg: rgba(255, 255, 255, 0.65);
-    --button-secondary-border: rgba(160, 174, 169, 0.6);
+    /* Secondary button background */
+    --button-secondary-bg: #ffffff;
+    --button-secondary-border: #cbd5e1;
 }
 
 .bg-bronze-agro { background-color: #cd7f32 !important; }
@@ -78,14 +78,12 @@
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--bg-color);
-    background-image: 
-        radial-gradient(circle at 15% 50%, rgba(47, 133, 90, 0.09) 0%, transparent 50%), 
-        radial-gradient(circle at 85% 30%, rgba(202, 210, 82, 0.06) 0%, transparent 50%);
-    background-size: 200% 200%;
-    background-attachment: fixed;
+    background-image:
+        radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(15, 23, 42, 0.04) 0%, transparent 45%);
     color: var(--text-main);
     min-height: 100vh;
-    animation: fadeIn 1s ease-out forwards, gradientBG 15s ease infinite;
+    animation: fadeIn 0.35s ease-out forwards;
 }
 
 .text-muted {
@@ -487,44 +485,97 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
 
 
 
-/* Buttons (Ultra pill shaped, vivid gradient, extreme animated) */
-.btn-auth, .btn-agro, .btn-primary, .btn-success {
+/* Unified Minimalist Buttons (Consistent Emerald & Obsidian Slate Palette) */
+.btn-auth, .btn-agro {
     width: 100%;
-    padding: 16px 28px;
-    background: linear-gradient(135deg, var(--primary-color) 0%, #276749 55%, #1e4e3d 100%);
-    background-size: 200% auto;
-    color: white;
+    padding: 13px 24px;
+    background: linear-gradient(135deg, var(--agro-primary) 0%, var(--agro-primary-hover) 100%);
+    color: #ffffff;
     border: none;
     border-radius: var(--border-radius-pill);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
+    font-size: 15px;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-    display: inline-block;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     text-align: center;
     text-decoration: none;
-    box-shadow: 0 10px 20px -5px rgba(47, 133, 90, 0.35), inset 0 -2px 0 rgba(0,0,0,0.1);
-    position: relative;
-    overflow: hidden;
+    box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.35);
+}
+
+.btn-primary, .btn-success {
+    background-color: var(--agro-primary) !important;
+    border-color: var(--agro-primary) !important;
+    color: #ffffff !important;
+    border-radius: var(--border-radius-pill);
+    font-weight: 600;
+    padding: 0.5rem 1.15rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.32);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-primary:hover, .btn-success:hover {
+    background-color: var(--agro-primary-hover) !important;
+    border-color: var(--agro-primary-hover) !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -4px rgba(16, 185, 129, 0.4);
+}
+
+.btn-info {
+    background-color: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+    border-radius: var(--border-radius-pill);
+    font-weight: 600;
+}
+.btn-info:hover {
+    background-color: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+.btn-outline-primary, .btn-outline-info, .btn-outline-success {
+    color: var(--agro-primary-hover) !important;
+    border-color: rgba(16, 185, 129, 0.45) !important;
+    background-color: transparent !important;
+    font-weight: 600;
+}
+.btn-outline-primary:hover, .btn-outline-info:hover, .btn-outline-success:hover {
+    background-color: var(--agro-primary) !important;
+    border-color: var(--agro-primary) !important;
+    color: #ffffff !important;
 }
 
 .btn-secondary, .btn-outline-secondary {
     background: var(--button-secondary-bg) !important;
-    backdrop-filter: blur(10px);
     color: var(--text-contrast) !important;
     border: 1px solid var(--button-secondary-border) !important;
     border-radius: var(--border-radius-pill) !important;
-    padding: 12px 20px;
+    padding: 0.48rem 1.05rem;
     font-weight: 500;
     transition: all 0.2s ease;
     text-decoration: none;
 }
 
 .btn-secondary:hover, .btn-outline-secondary:hover {
-    background: rgba(0, 0, 0, 0.28) !important;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
     transform: translateY(-1px);
+}
+
+.btn-sm {
+    padding: 0.38rem 0.9rem !important;
+    font-size: 0.84rem !important;
 }
 
 /* Agro-Specific Button Variants */
@@ -679,66 +730,59 @@ input:focus, select:focus, textarea:focus, .form-control:focus {
     outline: none !important;
 }
 
-/* Specific buttons for Admin Management */
+/* Admin management buttons unified into Emerald / Obsidian / Slate */
 .btn-admin-manage {
-    background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
-    color: white !important;
-    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.25);
+    background: #0f172a;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
     border: none !important;
 }
 .btn-admin-manage:hover {
-    background: linear-gradient(135deg, #4338ca 0%, #312e81 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 25px rgba(79, 70, 229, 0.35);
+    background: #1e293b;
+    transform: translateY(-1px);
 }
 
 .btn-admin-plan {
-    background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
-    color: white !important;
-    box-shadow: 0 8px 20px rgba(14, 165, 233, 0.25);
+    background: #10b981;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px rgba(16, 185, 129, 0.22);
     border: none !important;
 }
 .btn-admin-plan:hover {
-    background: linear-gradient(135deg, #0284c7 0%, #075985 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 25px rgba(14, 165, 233, 0.35);
+    background: #059669;
+    transform: translateY(-1px);
 }
 
 .btn-admin-suspend {
-    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    color: white !important;
-    box-shadow: 0 8px 20px rgba(245, 158, 11, 0.25);
-    border: none !important;
+    background: #ffffff;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
 }
 .btn-admin-suspend:hover {
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 25px rgba(245, 158, 11, 0.35);
+    background: #f1f5f9;
+    transform: translateY(-1px);
 }
 
 .btn-admin-region {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: white !important;
-    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
+    background: #059669;
+    color: #ffffff !important;
+    box-shadow: 0 6px 14px rgba(5, 150, 105, 0.22);
     border: none !important;
 }
 .btn-admin-region:hover {
-    background: linear-gradient(135deg, #059669 0%, #047857 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 25px rgba(16, 185, 129, 0.35);
+    background: #047857;
+    transform: translateY(-1px);
 }
 
 .btn-secondary.active:hover, .btn-outline-secondary.active:hover {
     background: var(--primary-hover) !important;
 }
 
-
-
-/* Continuous gradient animation on buttons */
-.btn-auth:hover, .btn-agro:hover, .btn-primary:hover, .btn-success:hover {
-    background-position: right center;
-    transform: translateY(-3px) scale(1.03);
-    box-shadow: 0 15px 25px -5px rgba(47, 133, 90, 0.45), inset 0 -2px 0 rgba(0,0,0,0.1);
+.btn-auth:hover, .btn-agro:hover {
+    background: var(--agro-primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -6px rgba(16, 185, 129, 0.4);
 }
 
 .btn-auth:active, .btn-primary:active {
@@ -2891,5 +2935,172 @@ html, body {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+/* ========================================================= */
+/* GLOBAL ZERO-CLIP RESPONSIVE SYSTEM & NAVBAR POLISH        */
+/* ========================================================= */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.container, .container-fluid {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+img, svg, canvas, video {
+    max-width: 100%;
+}
+
+.table-responsive, .admin-table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Unified Hero & Card Aesthetics */
+.hero-dashboard {
+    background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%) !important;
+    background-image: var(--dynamic-hero-bg, none), linear-gradient(135deg, rgba(6, 78, 59, 0.9) 0%, rgba(15, 23, 42, 0.94) 100%) !important;
+    border-bottom-left-radius: 36px;
+    border-bottom-right-radius: 36px;
+}
+
+.agro-card, .card, .detail-card, .admin-card, .crop-card, .moon-card, .contact-card, .plan-card, .support-card, .manual-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--box-shadow);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    contain: layout style;
+}
+
+/* Normalize colorful icon accents inside dashboards/headers into clean unified Emerald / Slate */
+.agro-card .bg-primary,
+.dashboard-header-v2 .bg-primary,
+.hero-dashboard .bg-primary {
+    background-color: #0f172a !important;
+}
+.text-primary {
+    color: #059669 !important;
+}
+.text-info {
+    color: #0f172a !important;
+}
+
+/* Crisp Minimalist Navbar Drawer & Toggle (Desktop + Mobile Safe) */
+.navbar {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-right: 1px solid var(--navbar-border) !important;
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.05) !important;
+}
+
+.navbar-menu .btn-secondary i {
+    color: #64748b !important;
+    transition: color 0.2s ease;
+}
+
+.navbar-menu .btn-secondary:hover {
+    background: rgba(16, 185, 129, 0.09) !important;
+    color: #059669 !important;
+    transform: translateX(3px);
+}
+.navbar-menu .btn-secondary:hover i {
+    color: #059669 !important;
+}
+
+.navbar-menu .btn-secondary.active {
+    background: #10b981 !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px -6px rgba(16, 185, 129, 0.45) !important;
+}
+.navbar-menu .btn-secondary.active i {
+    color: #ffffff !important;
+}
+
+.navbar-toggle {
+    display: flex !important;
+    position: fixed !important;
+    top: 16px !important;
+    left: 242px !important;
+    transform: none !important;
+    z-index: 1000001 !important;
+    width: 36px !important;
+    height: 36px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important;
+}
+
+body.sidebar-collapsed .navbar-toggle {
+    left: 14px !important;
+    transform: rotate(180deg) !important;
+}
+
+.agrosmart-nav-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 99990;
+    backdrop-filter: blur(2px);
+}
+.agrosmart-nav-backdrop.active {
+    display: block;
+}
+
+@media (max-width: 991px) {
+    body.page-body,
+    body.sidebar-open-mobile.page-body,
+    body.sidebar-collapsed.page-body {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding-top: 8px;
+    }
+
+    .navbar {
+        z-index: 100000 !important;
+    }
+
+    .navbar-toggle {
+        top: 14px !important;
+        left: 220px !important;
+    }
+
+    body.sidebar-collapsed .navbar-toggle {
+        left: 14px !important;
+        top: 14px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero-dashboard {
+        padding: 56px 12px 44px 12px !important;
+        border-bottom-left-radius: 26px;
+        border-bottom-right-radius: 26px;
+    }
+
+    h1.display-3, .display-4, .display-5 {
+        font-size: clamp(1.65rem, 6vw, 2.3rem) !important;
+    }
+
+    .agro-card, .auth-card, .detail-card, .admin-card, .chat-container, .contact-card, .plan-card, .support-card, .manual-card {
+        padding: 18px 14px !important;
+        border-radius: 16px !important;
+    }
+
+    .btn, .btn-agro-primary, .btn-agro-outline, .btn-primary, .btn-success {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .swal2-popup {
+        width: calc(100vw - 24px) !important;
+        max-width: 440px !important;
+        padding: 1.25rem !important;
     }
 }

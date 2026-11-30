@@ -260,29 +260,155 @@
 
             <!-- Predicción IA Section -->
             <div class="agro-card p-4 animate-slide-up animate-delay-2 mb-5" style="border-left: 4px solid var(--agro-primary);">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center mb-4 gap-3">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="p-3 rounded-4 fs-3 shadow-sm text-white" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                        <div class="p-3 rounded-4 fs-3 shadow-sm text-white flex-shrink-0" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
                             <i class="bi bi-cpu-fill"></i>
                         </div>
                         <div>
-                            <h3 class="fw-bold m-0">Agro IA Predictiva</h3>
-                            <p class="text-muted mb-0 small">Estimación de rendimiento de cultivos basada en clima y suelo</p>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <h3 class="fw-bold m-0">AgroGuía Predictiva FAO-56</h3>
+                                <span class="badge rounded-pill bg-success bg-opacity-10 text-success" id="ai-data-source-badge">Datos Reales · Open-Meteo</span>
+                            </div>
+                            <p class="text-muted mb-0 small" id="ai-location-summary">Detectando clima real de tu ubicación y parcela...</p>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge rounded-pill bg-light text-dark border px-3 py-2 fw-medium" id="ai-current-weather">
+                            <i class="bi bi-geo-alt text-success me-1"></i> Ubicación actual...
+                        </span>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" id="btn-ai-gps" onclick="refreshAgroPredictionWithGPS()">
+                            <i class="bi bi-crosshair me-1"></i> Usar Mi GPS
+                        </button>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-lg-8">
+                        <div style="position: relative; height: 245px; width: 100%;">
+                            <canvas id="aiPredictionChart"></canvas>
+                        </div>
+                        <div class="mt-3 p-3 rounded-3 bg-light border" id="ai-chart-guide">
+                            <div class="small fw-bold text-dark mb-1">
+                                <i class="bi bi-info-circle text-success me-1"></i> ¿Cómo usar e interpretar esta gráfica?
+                            </div>
+                            <div class="row g-2 small text-muted">
+                                <div class="col-md-4">
+                                    <span class="fw-semibold text-success">● Línea Verde (Proyección Real):</span> Estima el rendimiento diario según la temperatura, lluvia y evapotranspiración (`ET₀`) reales de tu zona.
+                                </div>
+                                <div class="col-md-4">
+                                    <span class="fw-semibold text-secondary">--- Línea Punteada (Base):</span> Promedio histórico esperado en un ciclo climático estándar sin estrés extremo.
+                                </div>
+                                <div class="col-md-4">
+                                    <span class="fw-semibold text-dark">▶ Toma de Decisión:</span> Si la línea verde supera la gris, las condiciones favorecen crecimiento; si baja, aplica la lámina de riego recomendada (`L/d`).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 d-flex flex-column justify-content-center">
+                        <div class="p-3 rounded-3 mb-3 border bg-white">
+                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-graph-up-arrow text-success me-1"></i> Tendencia General</h6>
+                            <p class="small text-muted mb-0" id="ai-tendency-text">Calculando tendencias reales...</p>
+                        </div>
+                        <div class="p-3 rounded-3 border bg-white">
+                            <h6 class="fw-bold text-dark mb-1" id="ai-risk-title"><i class="bi bi-shield-check text-success me-1"></i> Análisis de Riesgos</h6>
+                            <p class="small text-muted mb-0" id="ai-risk-text">Analizando parámetros climáticos reales...</p>
                         </div>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col-md-8">
-                        <canvas id="aiPredictionChart" style="max-height: 250px;"></canvas>
-                    </div>
-                    <div class="col-md-4 d-flex flex-column justify-content-center mt-4 mt-md-0">
-                        <div class="p-3 rounded-3 mb-3 border shadow-sm" style="background: rgba(255,255,255,0.6);">
-                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-graph-up-arrow text-success"></i> Tendencia General</h6>
-                            <p class="small text-muted mb-0" id="ai-tendency-text">Calculando tendencias...</p>
+                <div class="row g-2 mt-3 pt-3 border-top text-center" id="fao-kpis-strip">
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">ÁREA PARCELA</div>
+                            <div class="fw-bold text-dark" id="fao-kpi-area">-- ha</div>
                         </div>
-                        <div class="p-3 rounded-3 border shadow-sm" style="background: rgba(255,255,255,0.6);">
-                            <h6 class="fw-bold text-dark mb-1" id="ai-risk-title"><i class="bi bi-shield-check text-info"></i> Análisis de Riesgos</h6>
-                            <p class="small text-muted mb-0" id="ai-risk-text">Analizando parámetros climáticos...</p>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">ET₀ HARGREAVES</div>
+                            <div class="fw-bold text-dark" id="fao-kpi-et0">-- mm/d</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">RIEGO RECOM.</div>
+                            <div class="fw-bold text-success" id="fao-kpi-water">-- L/d</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">GDD ACUM.</div>
+                            <div class="fw-bold text-success" id="fao-kpi-gdd">-- °C·d</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">ETAPA</div>
+                            <div class="fw-bold text-dark text-truncate" id="fao-kpi-stage">--</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-2">
+                        <div class="p-2 rounded-3 bg-light">
+                            <div class="text-muted" style="font-size: 0.7rem;">COSECHA EST.</div>
+                            <div class="fw-bold text-dark" id="fao-kpi-days">-- días</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live IoT Field Telemetry Section -->
+            <div class="agro-card p-4 animate-slide-up animate-delay-2 mb-5" id="iot-telemetry-card" style="border-left: 4px solid #0f172a;">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-3 rounded-4 fs-3 shadow-sm text-white flex-shrink-0" style="background: #0f172a;">
+                            <i class="bi bi-broadcast-pin text-success"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h4 class="fw-bold m-0">Telemetría IoT en Vivo</h4>
+                                <span class="badge rounded-pill bg-secondary" id="iot-status-badge">Sin conexión ESP32</span>
+                            </div>
+                            <p class="text-muted mb-0 small">Lectura directa por USB desde placa ESP32 (WebSerial). Los indicadores permanecen en 0 sin sensor físico conectado.</p>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold" id="btn-iot-serial" onclick="connectIoTSerial()">
+                            <i class="bi bi-usb-symbol me-1"></i> Conectar ESP32 USB
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" id="btn-iot-sim" onclick="toggleIoTSimulator()">
+                            <i class="bi bi-play-fill me-1"></i> Iniciar Flujo IoT
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold" onclick="simulateIoTStressEvent()" title="Simulacro demostrativo de alerta hídrica">
+                            <i class="bi bi-exclamation-diamond me-1"></i> Simular Estrés
+                        </button>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-4 border bg-light bg-opacity-50 text-center">
+                            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-droplet-half text-info me-1"></i>Humedad Suelo</div>
+                            <div class="fs-4 fw-bold text-dark" id="iot-moisture">0.0 %</div>
+                            <div class="small text-muted" id="iot-moisture-note">Sin sensor conectado</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-4 border bg-light bg-opacity-50 text-center">
+                            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-thermometer-half text-danger me-1"></i>Temp. Radicular</div>
+                            <div class="fs-4 fw-bold text-dark" id="iot-soil-temp">0.0 °C</div>
+                            <div class="small text-muted" id="iot-temp-note">Sin lectura</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-4 border bg-light bg-opacity-50 text-center">
+                            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-eyedropper text-primary me-1"></i>pH del Suelo</div>
+                            <div class="fs-4 fw-bold text-dark" id="iot-ph">0.0</div>
+                            <div class="small text-muted" id="iot-ph-note">Sin lectura</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-4 border bg-light bg-opacity-50 text-center">
+                            <div class="small text-muted fw-semibold mb-1"><i class="bi bi-lightning-charge text-warning me-1"></i>Cond. Eléctrica</div>
+                            <div class="fs-4 fw-bold text-dark" id="iot-ec">0.00 dS/m</div>
+                            <div class="small text-muted" id="iot-ec-note">Sin lectura</div>
                         </div>
                     </div>
                 </div>
@@ -301,13 +427,13 @@
                         </div>
                     </div>
 
-                    <div class="d-flex gap-2">
+                    <div class="d-flex flex-wrap gap-2 w-100 w-md-auto justify-content-md-end">
                         <input id="map-search-input" type="text" class="form-control rounded-pill px-4"
-                            placeholder="Buscar ubicación..." style="width: 250px;">
-                        <button id="map-search-btn" class="btn btn-primary rounded-circle"
-                            style="width:45px; height:45px;"><i class="bi bi-search"></i></button>
-                        <button class="btn btn-info text-white rounded-circle" onclick="geolocateMe()"
-                            title="Mi Ubicación" style="width:45px; height:45px;"><i
+                            placeholder="Buscar ubicación..." style="flex: 1 1 170px; max-width: 260px; min-width: 0;">
+                        <button id="map-search-btn" class="btn btn-primary rounded-circle flex-shrink-0"
+                            style="width:44px; height:44px;" aria-label="Buscar ubicación"><i class="bi bi-search"></i></button>
+                        <button class="btn btn-dark text-white rounded-circle flex-shrink-0" onclick="geolocateMe()"
+                            title="Mi Ubicación" aria-label="Mi Ubicación" style="width:44px; height:44px;"><i
                                 class="bi bi-crosshair"></i></button>
                     </div>
                     <div id="map-search-results"
@@ -429,6 +555,7 @@
     <!-- FIX CRÍTICO: Importar scripts faltantes -->
     <script src="js/config.js"></script>
     <script src="js/database.js"></script>
+    <script src="js/agronomy-engine.js"></script>
     <script src="js/layout.js"></script>
     <script src="js/map-advanced.js"></script>
 
@@ -908,104 +1035,205 @@
                 .subscribe();
         }
 
-        // Hook loadDashboardReminders into initDashboard
+        // Hook loadDashboardReminders & FAO-56 projection into initDashboard
         const originalInitDashboard = initDashboard;
         initDashboard = async function() {
-            await originalInitDashboard();
+            const initPromise = originalInitDashboard();
             const user = await AuthObj.getCurrentUser();
             if (user) {
-                await loadDashboardReminders(user);
+                loadDashboardReminders(user).catch(() => {});
                 subscribeToActivityChanges(user);
-                
-                // Init AI Chart dynamically based on real weather
-                setTimeout(async () => {
+
+                // Render immediate deterministic FAO-56 baseline and enhance with live Open-Meteo telemetry
+                (async () => {
                     const ctx = document.getElementById('aiPredictionChart');
                     if (!ctx) return;
 
-                    let lat = 13.6929, lon = -89.2182; // Default
+                    let lat = 13.6929, lon = -89.2182;
+                    let locationSourceLabel = 'Parcela / Referencia';
                     try {
-                        const allCrops = await window.DB.getAllCrops(user);
-                        const cropWithCoords = allCrops.find(c => c.latitude && c.longitude);
-                        if (cropWithCoords) {
-                            lat = cropWithCoords.latitude;
-                            lon = cropWithCoords.longitude;
+                        const savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null');
+                        if (savedGps && typeof savedGps.lat === 'number' && typeof savedGps.lon === 'number') {
+                            lat = savedGps.lat;
+                            lon = savedGps.lon;
+                            locationSourceLabel = 'GPS Guardado';
                         }
-                    } catch(e) {}
+                    } catch (e) {}
 
-                    try {
-                        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
-                        const data = await response.json();
-                        
-                        let labels = ['Día 1', 'Día 2', 'Día 3', 'Día 4', 'Día 5', 'Día 6', 'Día 7'];
-                        let expectedYield = [12, 19, 15, 25, 22, 30, 31];
-                        const historical = [10, 15, 14, 20, 18, 25, 26];
+                    let primaryCrop = { name: 'Parcela Principal', latitude: lat, longitude: lon, sowing_date: new Date(Date.now() - 35 * 86400000).toISOString() };
+                    let aiChartInstance = null;
 
-                        if (data && data.daily) {
-                            labels = data.daily.time.map(t => new Date(t + 'T12:00:00Z').toLocaleDateString('es-ES', {weekday: 'short', day: 'numeric'}));
-                            const maxTemps = data.daily.temperature_2m_max;
-                            const avgMax = maxTemps.reduce((a, b) => a + b, 0) / maxTemps.length;
-                            
-                            const tendencyText = document.getElementById('ai-tendency-text');
-                            const riskTitle = document.getElementById('ai-risk-title');
-                            const riskText = document.getElementById('ai-risk-text');
+                    const updateLiveWeatherBadge = (currentWeather, resolvedName, coords) => {
+                        const badgeEl = document.getElementById('ai-current-weather');
+                        const summaryEl = document.getElementById('ai-location-summary');
+                        const coordStr = `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`;
+                        const placeLabel = resolvedName || `${locationSourceLabel} (${coordStr})`;
 
-                            if (avgMax >= 33) {
-                                // Extreme heat: simulate drop in yield
-                                expectedYield = historical.map(h => h - (Math.random() * 5 + 2)); // Negative impact
-                                tendencyText.innerHTML = `Rendimiento proyectado <span class="text-danger fw-bold">-15%</span> sobre el promedio histórico debido a altas temperaturas extremas sostenidas.`;
-                                riskTitle.innerHTML = `<i class="bi bi-exclamation-triangle text-danger"></i> Alerta Crítica Detectada`;
-                                riskText.innerHTML = `Se prevé estrés hídrico agudo en los próximos días (${avgMax.toFixed(1)}°C prom). <strong>Acción urgente:</strong> Aumentar frecuencia de riego y aplicar protectores solares foliares si es posible.`;
-                            } else if (avgMax >= 29) {
-                                // Moderate risk
-                                expectedYield = historical.map(h => h - (Math.random() * 2));
-                                tendencyText.innerHTML = `Rendimiento proyectado <span class="text-warning fw-bold">-5%</span> por debajo del promedio. Se requiere monitoreo.`;
-                                riskTitle.innerHTML = `<i class="bi bi-exclamation-triangle text-warning"></i> Riesgo Moderado`;
-                                riskText.innerHTML = `Temperaturas elevadas pueden afectar la floración. Monitorear humedad del suelo de cerca.`;
-                            } else {
-                                // Favorable
-                                expectedYield = historical.map(h => h + (Math.random() * 5 + 1));
-                                tendencyText.innerHTML = `Rendimiento proyectado <span class="text-success fw-bold">+12%</span> sobre el promedio histórico debido a condiciones climáticas favorables recientes.`;
-                                riskTitle.innerHTML = `<i class="bi bi-check-circle-fill text-success"></i> Condiciones Óptimas`;
-                                riskText.innerHTML = `El clima se mantiene dentro de los rangos ideales de producción. No se detectan riesgos inminentes.`;
+                        if (currentWeather && typeof currentWeather.temperature_2m === 'number') {
+                            if (badgeEl) {
+                                badgeEl.innerHTML = `<i class="bi bi-geo-alt-fill text-success me-1"></i> ${placeLabel} · <strong>${currentWeather.temperature_2m}°C</strong> · ${currentWeather.relative_humidity_2m ?? '--'}% HR`;
                             }
+                            if (summaryEl) {
+                                summaryEl.textContent = `Clima real actual en ${placeLabel}: ${currentWeather.temperature_2m}°C, humedad ${currentWeather.relative_humidity_2m ?? '--'}%, lluvia ${currentWeather.precipitation ?? 0} mm, viento ${currentWeather.wind_speed_10m ?? '--'} km/h.`;
+                            }
+                        } else if (badgeEl) {
+                            badgeEl.innerHTML = `<i class="bi bi-geo-alt text-success me-1"></i> ${placeLabel}`;
+                        }
+                    };
+
+                    const renderFaoProjection = (weatherDaily) => {
+                        if (!window.AgroEngine) return;
+                        const historical = [10, 15, 14, 20, 18, 25, 26];
+                        const report = window.AgroEngine.computeCropAgronomyReport({
+                            crop: primaryCrop,
+                            weatherDaily
+                        });
+
+                        const labels = report.dailySeries.map(d =>
+                            new Date(d.date + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })
+                        );
+                        const expectedYield = report.dailySeries.map((d, idx) => {
+                            const base = historical[idx % historical.length] || 20;
+                            return Number((base * d.yieldFactor).toFixed(1));
+                        });
+
+                        const areaEl = document.getElementById('fao-kpi-area');
+                        const et0El = document.getElementById('fao-kpi-et0');
+                        const waterEl = document.getElementById('fao-kpi-water');
+                        const gddEl = document.getElementById('fao-kpi-gdd');
+                        const stageEl = document.getElementById('fao-kpi-stage');
+                        const daysEl = document.getElementById('fao-kpi-days');
+
+                        if (areaEl) areaEl.textContent = `${report.metrics.areaHa.toFixed(2)} ha`;
+                        if (et0El) et0El.textContent = `${report.et0Today.toFixed(2)} mm/d`;
+                        if (waterEl) waterEl.textContent = `${report.dailyLitersToday.toLocaleString('es-ES')} L/d`;
+                        if (gddEl) gddEl.textContent = `${report.accumulatedGdd} °C·d`;
+                        if (stageEl) stageEl.textContent = report.stage;
+                        if (daysEl) daysEl.textContent = `${report.daysRemaining} d`;
+
+                        const avgMax = report.dailySeries.reduce((acc, d) => acc + d.tMax, 0) / Math.max(1, report.dailySeries.length);
+                        const deltaPct = Math.round((report.projectedYieldIndex - 1) * 100);
+                        const deltaSign = deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`;
+
+                        const tendencyText = document.getElementById('ai-tendency-text');
+                        const riskTitle = document.getElementById('ai-risk-title');
+                        const riskText = document.getElementById('ai-risk-text');
+
+                        if (avgMax >= 33) {
+                            tendencyText.innerHTML = `Modelo FAO-56 (${primaryCrop.name}): Rendimiento proyectado <span class="text-danger fw-bold">${deltaSign}</span> (${report.estimatedTotalKg.toLocaleString('es-ES')} kg est.) por estrés térmico sostenido.`;
+                            riskTitle.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> Alerta Térmica FAO-56`;
+                            riskText.innerHTML = `ET₀=${report.et0Today} mm/día · Demanda hídrica neta ${report.netIrrigationMmToday} mm (${report.dailyLitersToday.toLocaleString('es-ES')} L/día). Aumentar lámina de riego.`;
+                        } else if (avgMax >= 29) {
+                            tendencyText.innerHTML = `Modelo FAO-56 (${primaryCrop.name}): Rendimiento proyectado <span class="text-warning fw-bold">${deltaSign}</span> en etapa <strong>${report.stage}</strong> (Kc ${report.kc}).`;
+                            riskTitle.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> Monitoreo Moderado`;
+                            riskText.innerHTML = `Evapotranspiración ETc=${report.etcToday} mm/día (${avgMax.toFixed(1)}°C máx. prom). Verificar humedad radicular antes de floración.`;
+                        } else {
+                            tendencyText.innerHTML = `Modelo FAO-56 (${primaryCrop.name}): Rendimiento proyectado <span class="text-success fw-bold">${deltaSign}</span> (${report.estimatedTotalKg.toLocaleString('es-ES')} kg est.) en etapa <strong>${report.stage}</strong>.`;
+                            riskTitle.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i> Condiciones Óptimas FAO-56`;
+                            riskText.innerHTML = `Balance térmico favorable (${report.accumulatedGdd} GDD acumulados, Kc=${report.kc}, riego neto ${report.netIrrigationMmToday} mm/día).`;
                         }
 
-                        new Chart(ctx, {
+                        if (aiChartInstance) aiChartInstance.destroy();
+                        aiChartInstance = new Chart(ctx, {
                             type: 'line',
                             data: {
                                 labels: labels,
                                 datasets: [{
-                                    label: 'Rendimiento Esperado (IA)',
+                                    label: 'Rendimiento Esperado (FAO-56 · Clima Real)',
                                     data: expectedYield,
                                     borderColor: '#10b981',
-                                    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
                                     fill: true,
-                                    tension: 0.4
+                                    tension: 0.35
                                 }, {
-                                    label: 'Promedio Histórico',
+                                    label: 'Referencia Histórica Promedio',
                                     data: historical,
-                                    borderColor: '#9ca3af',
+                                    borderColor: '#64748b',
                                     borderDash: [5, 5],
                                     fill: false,
-                                    tension: 0.4
+                                    tension: 0.35
                                 }]
                             },
                             options: {
                                 responsive: true,
                                 maintainAspectRatio: false,
-                                plugins: {
-                                    legend: { position: 'bottom' }
-                                },
+                                plugins: { legend: { position: 'bottom' } },
                                 scales: {
-                                    y: { beginAtZero: true }
+                                    y: {
+                                        beginAtZero: true,
+                                        title: { display: true, text: 'Índice Relativo', font: { size: 11 } }
+                                    }
                                 }
                             }
                         });
-                    } catch(e) {
-                        console.warn("Could not load AI weather projection", e);
-                    }
-                }, 800);
+                    };
+
+                    const fetchForecastForCoords = async (targetLat, targetLon, customLabel = null) => {
+                        let resolvedCity = customLabel;
+                        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${targetLat}&longitude=${targetLon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`;
+                        const [weatherRes, geoRes] = await Promise.all([
+                            fetch(weatherUrl).then(r => r.json()).catch(() => null),
+                            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${targetLat}&lon=${targetLon}&zoom=10&addressdetails=1`)
+                                .then(r => r.json()).catch(() => null)
+                        ]);
+                        if (!resolvedCity && geoRes && geoRes.address) {
+                            const a = geoRes.address;
+                            resolvedCity = a.city || a.town || a.village || a.state || geoRes.display_name?.split(',')[0] || null;
+                        }
+                        if (weatherRes) {
+                            updateLiveWeatherBadge(weatherRes.current || null, resolvedCity, { lat: targetLat, lon: targetLon });
+                            renderFaoProjection(weatherRes.daily || null);
+                        }
+                    };
+
+                    window.refreshAgroPredictionWithGPS = function() {
+                        if (!navigator.geolocation) return;
+                        const btnGps = document.getElementById('btn-ai-gps');
+                        if (btnGps) btnGps.disabled = true;
+                        navigator.geolocation.getCurrentPosition(
+                            async (pos) => {
+                                lat = pos.coords.latitude;
+                                lon = pos.coords.longitude;
+                                locationSourceLabel = 'Tu GPS Real';
+                                try { localStorage.setItem('agrosmart_last_gps', JSON.stringify({ lat, lon })); } catch (e) {}
+                                await fetchForecastForCoords(lat, lon);
+                                if (btnGps) btnGps.disabled = false;
+                            },
+                            () => {
+                                if (btnGps) btnGps.disabled = false;
+                            },
+                            { enableHighAccuracy: false, timeout: 6000 }
+                        );
+                    };
+
+                    renderFaoProjection(null);
+
+                    try {
+                        const allCrops = await window.DB.getAllCrops(user);
+                        const cropWithCoords = allCrops.find(c => c.latitude && c.longitude);
+                        if (cropWithCoords) {
+                            if (locationSourceLabel !== 'GPS Guardado') {
+                                lat = parseFloat(cropWithCoords.latitude);
+                                lon = parseFloat(cropWithCoords.longitude);
+                                locationSourceLabel = `Parcela ${cropWithCoords.name}`;
+                            }
+                            primaryCrop = cropWithCoords;
+                        } else if (allCrops.length > 0) {
+                            primaryCrop = allCrops[0];
+                        }
+
+                        // Auto-sync with browser GPS cleanly if permission was already granted
+                        if (navigator.permissions && navigator.geolocation) {
+                            navigator.permissions.query({ name: 'geolocation' }).then(st => {
+                                if (st.state === 'granted') window.refreshAgroPredictionWithGPS();
+                            }).catch(() => {});
+                        }
+
+                        await fetchForecastForCoords(lat, lon);
+                    } catch (e) {}
+                })();
             }
+            await initPromise;
         };
 
         async function checkAndPromptPlan(user) {
@@ -1145,6 +1373,255 @@
                 console.warn('Error checking plan:', e);
             }
         }
+
+        const ESP32_USB_CHIPS = {
+            0x303A: 'ESP32 USB Nativo (Espressif)',
+            0x10C4: 'ESP32 Silicon Labs CP210x',
+            0x1A86: 'ESP32 WCH CH340/CH9102',
+            0x0403: 'ESP32 FTDI UART'
+        };
+
+        let iotStreamActive = false;
+        let iotSerialConnected = false;
+        let iotActivePort = null;
+        let iotConnectedChip = null;
+
+        function resetIoTSensorDisplay(statusText = 'Sin conexión ESP32', badgeClass = 'badge rounded-pill bg-secondary') {
+            const mEl = document.getElementById('iot-moisture');
+            const mNote = document.getElementById('iot-moisture-note');
+            const tEl = document.getElementById('iot-soil-temp');
+            const tNote = document.getElementById('iot-temp-note');
+            const phEl = document.getElementById('iot-ph');
+            const phNote = document.getElementById('iot-ph-note');
+            const ecEl = document.getElementById('iot-ec');
+            const ecNote = document.getElementById('iot-ec-note');
+            const badge = document.getElementById('iot-status-badge');
+
+            if (mEl) mEl.textContent = '0.0 %';
+            if (mNote) {
+                mNote.textContent = iotSerialConnected ? 'Esperando trama del sensor' : 'Sin sensor conectado';
+                mNote.className = 'small text-muted';
+            }
+            if (tEl) tEl.textContent = '0.0 °C';
+            if (tNote) tNote.textContent = 'Sin lectura';
+            if (phEl) phEl.textContent = '0.0';
+            if (phNote) { phNote.textContent = 'Sin lectura'; phNote.className = 'small text-muted'; }
+            if (ecEl) ecEl.textContent = '0.00 dS/m';
+            if (ecNote) ecNote.textContent = 'Sin lectura';
+            if (badge) {
+                badge.textContent = statusText;
+                badge.className = badgeClass;
+            }
+        }
+
+        function updateIoTSensorDisplay({ moisture, soilTemp, ph, ec, isSimulation = false }) {
+            const mEl = document.getElementById('iot-moisture');
+            const mNote = document.getElementById('iot-moisture-note');
+            const tEl = document.getElementById('iot-soil-temp');
+            const tNote = document.getElementById('iot-temp-note');
+            const phEl = document.getElementById('iot-ph');
+            const phNote = document.getElementById('iot-ph-note');
+            const ecEl = document.getElementById('iot-ec');
+            const ecNote = document.getElementById('iot-ec-note');
+            const badge = document.getElementById('iot-status-badge');
+
+            if (mEl && typeof moisture === 'number') {
+                mEl.textContent = `${moisture.toFixed(1)} %`;
+                if (mNote) {
+                    if (moisture < 28) {
+                        mNote.textContent = isSimulation ? 'Simulacro Crítico · Riego Urgente' : 'Crítico · Riego Urgente';
+                        mNote.className = 'small text-danger fw-bold';
+                        if (badge) {
+                            badge.textContent = isSimulation ? 'Simulacro Alerta Hídrica' : 'Alerta Hídrica ESP32';
+                            badge.className = 'badge rounded-pill bg-danger';
+                        }
+                    } else {
+                        mNote.textContent = 'Óptimo (Lectura real)';
+                        mNote.className = 'small text-success';
+                    }
+                }
+            }
+            if (tEl && typeof soilTemp === 'number') {
+                tEl.textContent = `${soilTemp.toFixed(1)} °C`;
+                if (tNote) tNote.textContent = '15 cm prof.';
+            }
+            if (phEl && typeof ph === 'number') {
+                phEl.textContent = ph.toFixed(2);
+                if (phNote) {
+                    phNote.textContent = (ph >= 5.5 && ph <= 7.5) ? 'Balanceado' : 'Ajustar pH';
+                    phNote.className = (ph >= 5.5 && ph <= 7.5) ? 'small text-success' : 'small text-warning fw-semibold';
+                }
+            }
+            if (ecEl && typeof ec === 'number') {
+                ecEl.textContent = `${ec.toFixed(2)} dS/m`;
+                if (ecNote) ecNote.textContent = 'Nutrientes NPK';
+            }
+        }
+
+        window.toggleIoTSimulator = function() {
+            const btn = document.getElementById('btn-iot-sim');
+            iotStreamActive = !iotStreamActive;
+
+            if (!iotStreamActive) {
+                if (btn) btn.innerHTML = '<i class="bi bi-play-fill me-1"></i> Iniciar Flujo IoT';
+                if (iotSerialConnected) {
+                    resetIoTSensorDisplay(`ESP32 Pausado (${iotConnectedChip || 'USB'})`, 'badge rounded-pill bg-secondary');
+                } else {
+                    resetIoTSensorDisplay('Sin conexión ESP32', 'badge rounded-pill bg-secondary');
+                }
+                return;
+            }
+
+            if (btn) btn.innerHTML = '<i class="bi bi-stop-fill me-1"></i> Detener Flujo';
+
+            if (!iotSerialConnected) {
+                // Mantiene estrictamente los valores en 0 hasta conectar un ESP32 real
+                resetIoTSensorDisplay('Flujo activo (ESP32 en 0)', 'badge rounded-pill bg-info text-dark');
+            } else {
+                const badge = document.getElementById('iot-status-badge');
+                if (badge) {
+                    badge.textContent = `${iotConnectedChip || 'ESP32'} En Vivo`;
+                    badge.className = 'badge rounded-pill bg-success';
+                }
+            }
+        };
+
+        window.simulateIoTStressEvent = function() {
+            iotStreamActive = false;
+            const btn = document.getElementById('btn-iot-sim');
+            if (btn) btn.innerHTML = '<i class="bi bi-play-fill me-1"></i> Iniciar Flujo IoT';
+
+            updateIoTSensorDisplay({ moisture: 22.4, soilTemp: 31.8, ph: 6.1, ec: 1.85, isSimulation: true });
+
+            if (typeof window.triggerAgroVoiceAlert === 'function') {
+                window.triggerAgroVoiceAlert('Simulacro de estrés hídrico activado: humedad al 22.4 por ciento.');
+            }
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Simulacro de Estrés Hídrico',
+                    html: `
+                        <div class="text-start small">
+                            <div class="p-3 rounded-3 bg-warning bg-opacity-10 border border-warning mb-3">
+                                <strong><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Datos exclusivamente de prueba:</strong>
+                                Estos valores <strong>no provienen de un sensor físico conectado</strong>. Es únicamente un <strong>simulacro demostrativo</strong> para mostrar cómo respondería AgroSmart al detectar una sequía crítica cuando conectes tu sensor de suelo ESP32 en campo.
+                            </div>
+                            <ul class="mb-0 text-muted">
+                                <li><strong>Humedad simulada (22.4%):</strong> Por debajo del umbral mínimo (28%), dispara el estado <em>Crítico · Riego Urgente</em>.</li>
+                                <li><strong>Temp. Radicular (31.8 °C) & CE (1.85 dS/m):</strong> Reflejan estrés térmico y concentración salina en zona radicular.</li>
+                                <li><strong>Uso real:</strong> Conecta tu módulo ESP32 por USB para recibir lecturas reales en vivo.</li>
+                            </ul>
+                        </div>
+                    `,
+                    confirmButtonText: 'Entendido (Ver Simulacro)',
+                    showDenyButton: true,
+                    denyButtonText: 'Restablecer a 0',
+                    confirmButtonColor: '#0ea5e9',
+                    denyButtonColor: '#64748b'
+                }).then((res) => {
+                    if (res.isDenied) {
+                        resetIoTSensorDisplay(
+                            iotSerialConnected ? `${iotConnectedChip || 'ESP32'} Conectado` : 'Sin conexión ESP32',
+                            iotSerialConnected ? 'badge rounded-pill bg-primary' : 'badge rounded-pill bg-secondary'
+                        );
+                    }
+                });
+            }
+        };
+
+        window.connectIoTSerial = async function() {
+            const badge = document.getElementById('iot-status-badge');
+            const showEsp32MissingError = (customMsg) => {
+                iotSerialConnected = false;
+                iotConnectedChip = null;
+                resetIoTSensorDisplay('Sin conexión ESP32', 'badge rounded-pill bg-danger');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'ESP32 no conectado, conéctalo',
+                        text: customMsg || 'No se detectó un microcontrolador ESP32 conectado por USB. Conéctalo con cable de datos e inténtalo nuevamente.',
+                        confirmButtonColor: '#0ea5e9'
+                    });
+                }
+            };
+
+            if (!('serial' in navigator)) {
+                showEsp32MissingError('Tu navegador no soporta conexión USB WebSerial. Usa Google Chrome o Microsoft Edge en escritorio y conecta tu ESP32.');
+                return;
+            }
+
+            try {
+                const espFilters = Object.keys(ESP32_USB_CHIPS).map(vid => ({ usbVendorId: Number(vid) }));
+                const port = await navigator.serial.requestPort({ filters: espFilters });
+                const info = typeof port.getInfo === 'function' ? port.getInfo() : {};
+                const chipName = ESP32_USB_CHIPS[info.usbVendorId];
+
+                if (!chipName) {
+                    showEsp32MissingError('El dispositivo seleccionado no fue reconocido como una placa ESP32 compatible. ESP32 no conectado, conéctalo.');
+                    return;
+                }
+
+                await port.open({ baudRate: 115200 });
+                iotActivePort = port;
+                iotSerialConnected = true;
+                iotConnectedChip = chipName;
+                iotStreamActive = true;
+
+                const btnSim = document.getElementById('btn-iot-sim');
+                if (btnSim) btnSim.innerHTML = '<i class="bi bi-stop-fill me-1"></i> Detener Flujo';
+                if (badge) {
+                    badge.textContent = `${chipName} Conectado`;
+                    badge.className = 'badge rounded-pill bg-primary';
+                }
+
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'ESP32 Detectado y Conectado',
+                        text: `Placa reconocida: ${chipName} (115200 baudios). Esperando paquetes JSON del sensor de suelo...`,
+                        timer: 2600,
+                        showConfirmButton: false
+                    });
+                }
+
+                const decoder = new TextDecoderStream();
+                const closedPromise = port.readable.pipeTo(decoder.writable).catch(() => {});
+                const reader = decoder.readable.getReader();
+                let buffer = '';
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    if (!iotStreamActive) continue;
+
+                    buffer += value;
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        const clean = line.trim();
+                        if (!clean.startsWith('{')) continue;
+                        try {
+                            const pkt = JSON.parse(clean);
+                            updateIoTSensorDisplay({
+                                moisture: typeof pkt.moisture === 'number' ? pkt.moisture : undefined,
+                                soilTemp: typeof pkt.temp === 'number' ? pkt.temp : undefined,
+                                ph: typeof pkt.ph === 'number' ? pkt.ph : undefined,
+                                ec: typeof pkt.ec === 'number' ? pkt.ec : undefined
+                            });
+                        } catch (parseErr) {}
+                    }
+                }
+
+                await closedPromise;
+                iotSerialConnected = false;
+                iotActivePort = null;
+                iotConnectedChip = null;
+                resetIoTSensorDisplay('ESP32 desconectado', 'badge rounded-pill bg-secondary');
+            } catch (err) {
+                showEsp32MissingError('ESP32 no conectado, conéctalo por puerto USB y selecciona el dispositivo en la ventana del navegador.');
+            }
+        };
 
         document.addEventListener('DOMContentLoaded', initDashboard);
     </script>

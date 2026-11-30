@@ -76,6 +76,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show Typing Indicator
         const typingId = showTypingIndicator();
 
+        // Pillar 3: Local Edge Vision Spectral Analysis (works 100% offline & zero cost)
+        let edgeReport = null;
+        if (img && window.AgroEdgeVision && typeof window.AgroEdgeVision.analyzeLeafImage === 'function') {
+            try {
+                edgeReport = await window.AgroEdgeVision.analyzeLeafImage(img);
+            } catch (visionErr) {}
+        }
+
         try {
             const response = await fetchOpenRouterAPI(chatHistory);
             removeTypingIndicator(typingId);
@@ -84,13 +92,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(response.error.message || 'Error desconocido de la API');
             }
 
+            if (edgeReport) {
+                const edgeMd = formatEdgeVisionMarkdown(edgeReport);
+                addMessageToUI('ai', edgeMd, edgeReport.heatmapUrl);
+            }
+
             const aiText = response.choices[0].message.content;
             chatHistory.push({ role: 'assistant', content: aiText });
             addMessageToUI('ai', aiText);
 
         } catch (error) {
             removeTypingIndicator(typingId);
-            // console.warn removed
+            if (edgeReport) {
+                const offlineMd = formatEdgeVisionMarkdown(edgeReport) + `\n\n> *Modo Offline Activo: diagnóstico espectral generado 100% localmente en tu dispositivo sin conexión a la nube.*`;
+                chatHistory.push({ role: 'assistant', content: offlineMd });
+                addMessageToUI('ai', offlineMd, edgeReport.heatmapUrl);
+                return;
+            }
             Swal.fire({
                 icon: 'error',
                 title: 'Error de Conexión',
@@ -230,13 +248,25 @@ function addMessageToUI(sender, text, imageUrl = null) {
     } else {
         const modelName = getSelectedModelName();
         bubble.className = 'chat-bubble chat-bubble-ai';
-        // Parse markdown for AI responses
         const parsedHTML = marked.parse(text);
+        let edgeHeatmapHtml = '';
+        if (imageUrl) {
+            edgeHeatmapHtml = `
+                <div class="mb-2 p-2 rounded-3 bg-dark text-white">
+                    <div class="d-flex justify-content-between align-items-center mb-1 small">
+                        <span><i class="bi bi-eye-fill text-info me-1"></i> Mapa Espectral Edge Vision (ExG / NGRDI)</span>
+                        <span class="badge bg-success">Offline-First</span>
+                    </div>
+                    <img src="${imageUrl}" alt="Heatmap espectral Edge Vision" style="max-width: 100%; max-height: 240px; border-radius: 6px; display: block;">
+                </div>
+            `;
+        }
         bubble.innerHTML = `
             <div class="d-flex gap-2 mb-2 align-items-center">
                 <i class="bi bi-robot text-success"></i>
-                <strong class="small">Agro IA (${modelName})</strong>
+                <strong class="small">Agro IA (${imageUrl ? 'Edge Vision Local' : modelName})</strong>
             </div>
+            ${edgeHeatmapHtml}
             <div class="markdown-body text-start">${parsedHTML}</div>
         `;
     }
@@ -478,6 +508,18 @@ window.saveSettings = function() {
         timer: 2000,
         showConfirmButton: false
     });
+}
+
+// Format Spectral Edge Vision report as structured Markdown
+function formatEdgeVisionMarkdown(report) {
+    const m = report.metrics || {};
+    return [
+        `### Diagnóstico Espectral Local: **${report.diagnosis}**`,
+        `- **Severidad:** \`${String(report.severity || 'media').toUpperCase()}\` · **Confianza:** ${report.confidence}%`,
+        `- **Tejido Sano:** ${m.healthyPct}% | **Clorosis (Amarillamiento):** ${m.chlorosisPct}% | **Necrosis (Tejido dañado):** ${m.necrosisPct}%`,
+        `- **Índices Espectrales:** ExG = \`${m.avgExg}\` | NGRDI = \`${m.avgNgrdi}\``,
+        `\n**Recomendación Agronómica Inmediata:** ${report.recommendation}`
+    ].join('\n');
 }
 
 // Utility to prevent XSS in user input

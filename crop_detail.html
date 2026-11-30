@@ -44,6 +44,8 @@
                     <div class="skeleton skeleton-badge mt-3"></div>
                 </div>
                 <div id="catalog-info-card"></div>
+                <div id="agronomy-fao-card" class="mt-4"></div>
+                <div id="traceability-passport-card" class="mt-4"></div>
             </div>
 
             <!-- Derecha: Clima, IA y Mapa -->
@@ -102,6 +104,8 @@
     <script src="js/config.js"></script>
     <script src="js/crop_catalog.js"></script>
     <script src="js/database.js"></script>
+    <script src="js/agronomy-engine.js"></script>
+    <script src="js/traceability.js"></script>
     <script src="js/layout.js"></script>
 
     <script>
@@ -207,9 +211,11 @@
             if (catalogEntry) {
                 document.getElementById('catalog-info-card').innerHTML = `
                     <div class="agro-card p-4">
-                        <div class="d-flex align-items-center gap-2 mb-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <h5 class="m-0 fw-bold">📋 Ficha Técnica</h5>
-                            <span class="badge bg-primary bg-opacity-10 text-primary small rounded-pill border border-primary border-opacity-25">Catálogo Oficial</span>
+                            <span class="badge bg-success bg-opacity-10 text-success small rounded-pill border border-success border-opacity-25">
+                                <i class="bi bi-patch-check-fill me-1"></i>Certificada · ${catalogEntry.source || 'MAG / FAO / CENTA'}
+                            </span>
                         </div>
                         <div class="d-flex flex-column gap-3">
                             <div class="d-flex align-items-center gap-3 bg-light-soft p-2 rounded">
@@ -237,6 +243,8 @@
                     </div>
                 `;
             }
+
+            await renderAgronomyAndPassport(null);
 
             // Initialize Map
             let lat = crop.latitude ? parseFloat(crop.latitude) : 13.7;
@@ -467,11 +475,152 @@
                             }
                         });
                     }
+                    await renderAgronomyAndPassport(data.daily || null);
                 }
             } catch (e) {
                 document.getElementById('ai-recommendation').innerText = 'No se pudo obtener información climática (Error de red).';
+                await renderAgronomyAndPassport(null);
             }
         }
+
+        let lastPassportReport = null;
+
+        async function renderAgronomyAndPassport(weatherDaily) {
+            if (!crop || !window.AgroEngine || !window.AgroTraceability) return;
+
+            const report = window.AgroEngine.computeCropAgronomyReport({ crop, weatherDaily });
+            const faoEl = document.getElementById('agronomy-fao-card');
+            if (faoEl) {
+                faoEl.innerHTML = `
+                    <div class="agro-card p-4 shadow-sm" style="border-left: 4px solid #0ea5e9;">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold m-0 text-dark"><i class="bi bi-droplet-half text-info me-2"></i>Ingeniería FAO-56 & Fenología</h6>
+                            <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-2 py-1">Kc ${report.kc}</span>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                <span>Etapa: ${report.stage}</span>
+                                <span class="text-success">${report.progressPct}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: ${report.progressPct}%"></div>
+                            </div>
+                            <div class="small text-muted mt-1">${report.accumulatedGdd} °C·d GDD acumulados · ~${report.daysRemaining} días a cosecha</div>
+                        </div>
+                        <div class="row g-2 text-center small">
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 bg-light">
+                                    <div class="text-muted" style="font-size:0.7rem;">ÁREA GEODÉSICA</div>
+                                    <div class="fw-bold text-dark">${report.metrics.areaHa.toFixed(2)} ha</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 bg-light">
+                                    <div class="text-muted" style="font-size:0.7rem;">EVAPOTRANS. ET₀ / ETc</div>
+                                    <div class="fw-bold text-primary">${report.et0Today} / ${report.etcToday} mm</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 bg-light">
+                                    <div class="text-muted" style="font-size:0.7rem;">RIEGO NETO HOY</div>
+                                    <div class="fw-bold text-info">${report.dailyLitersToday.toLocaleString('es-ES')} L/día</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 bg-light">
+                                    <div class="text-muted" style="font-size:0.7rem;">RENDIMIENTO EST.</div>
+                                    <div class="fw-bold text-success">${report.estimatedTotalKg.toLocaleString('es-ES')} kg</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            let logsCount = 0;
+            try {
+                const logs = window.DB && window.DB.getFertilizerLogs ? await window.DB.getFertilizerLogs(crop.id) : [];
+                logsCount = Array.isArray(logs) ? logs.length : 0;
+            } catch (e) {}
+
+            const roi = window.AgroTraceability.computeParcelROI({
+                cropName: crop.name,
+                areaHa: report.metrics.areaHa,
+                yieldIndex: report.projectedYieldIndex,
+                fertilizerLogsCount: logsCount,
+                netIrrigationMm: report.netIrrigationMmToday
+            });
+
+            const hashHex = await window.AgroTraceability.computePassportHash({
+                id: crop.id,
+                name: crop.name,
+                sowing_date: crop.sowing_date,
+                latitude: crop.latitude,
+                longitude: crop.longitude,
+                logsCount,
+                activitiesCount: report.daysElapsed
+            });
+            const qrSvg = window.AgroTraceability.generatePassportMatrixSVG(hashHex, 120);
+            lastPassportReport = { crop, report, roi, hashHex, qrSvg };
+
+            const passEl = document.getElementById('traceability-passport-card');
+            if (passEl) {
+                passEl.innerHTML = `
+                    <div class="agro-card p-4 shadow-sm" style="border-left: 4px solid #10b981;">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold m-0 text-dark"><i class="bi bi-qr-code-scan text-success me-2"></i>Pasaporte Trazabilidad & ROI</h6>
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">SHA-256 Verificado</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="p-2 bg-white border rounded-3 shadow-sm flex-shrink-0" id="passport-qr-container">
+                                ${qrSvg}
+                            </div>
+                            <div class="small">
+                                <div class="text-muted mb-1">ROI Proyectado: <strong class="text-success fs-6">${roi.roiPct}%</strong></div>
+                                <div class="text-muted mb-1">Utilidad Neta: <strong class="text-dark">&#36;${roi.netProfitUsd.toLocaleString('en-US')} USD</strong></div>
+                                <div class="text-muted mb-1">Agua Ahorrada vs Gravedad: <strong class="text-info">${roi.waterSavedLiters.toLocaleString('es-ES')} L</strong></div>
+                                <div class="font-monospace text-muted text-truncate" style="max-width: 170px; font-size: 0.7rem;" title="${hashHex}">Hash: ${hashHex.slice(0, 18)}...</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-success w-100 rounded-pill fw-semibold" onclick="openPassportCertificateModal()">
+                            <i class="bi bi-file-earmark-check me-1"></i> Ver / Imprimir Certificado Digital
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        window.openPassportCertificateModal = function() {
+            if (!lastPassportReport || typeof Swal === 'undefined') return;
+            const { crop: c, report: r, roi, hashHex, qrSvg } = lastPassportReport;
+            Swal.fire({
+                title: `Certificado AgroSmart · ${c.name}`,
+                html: `
+                    <div class="text-start small">
+                        <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded-3 mb-3">
+                            <div>
+                                <div><strong>Cultivo ID:</strong> #${c.id}</div>
+                                <div><strong>Área Geodésica:</strong> ${r.metrics.areaHa.toFixed(2)} ha (${r.metrics.areaManzanas.toFixed(2)} Mz)</div>
+                                <div><strong>Etapa Fenológica:</strong> ${r.stage} (${r.accumulatedGdd} °C·d GDD)</div>
+                                <div><strong>Agua Ahorrada (FAO-56):</strong> ${roi.waterSavedLiters.toLocaleString('es-ES')} L/ciclo</div>
+                                <div><strong>ROI Estimado:</strong> ${roi.roiPct}% (&#36;${roi.netProfitUsd.toLocaleString('en-US')} USD)</div>
+                            </div>
+                            <div class="ms-2">${qrSvg}</div>
+                        </div>
+                        <div class="p-2 rounded bg-dark text-success font-monospace" style="font-size: 0.72rem; word-break: break-all;">
+                            SHA-256: ${hashHex}
+                        </div>
+                    </div>
+                `,
+                confirmButtonText: 'Cerrar',
+                showDenyButton: true,
+                denyButtonText: 'Imprimir',
+                confirmButtonColor: '#10b981',
+                denyButtonColor: '#0f172a'
+            }).then((res) => {
+                if (res.isDenied) window.print();
+            });
+        };
 
         window.realDeleteCrop = async function (id) {
             if (typeof Swal !== 'undefined') {

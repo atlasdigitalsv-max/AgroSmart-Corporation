@@ -1,0 +1,25 @@
+name: AgroSmart Automated QA & Security CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run deterministic agronomy, drone, vision, and traceability tests
+        run: node --test tests/*.test.js
+      - name: Verify no hardcoded secret keys in config.js
+        run: |
+          if grep -E "sk-or-v1-[A-Za-z0-9]+" js/config.js; then
+            echo "ERROR: Hardcoded OpenRouter secret detected in js/config.js"
+            exit 1
+          fi

@@ -79,6 +79,26 @@ class Database {
         return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
+    async hashPasswordSalted(password) {
+        const saltBytes = new Uint8Array(16);
+        crypto.getRandomValues(saltBytes);
+        const saltHex = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        const hashHex = await this.hashPassword(`${saltHex}:${password}`);
+        return `salted_sha256$${saltHex}$${hashHex}`;
+    }
+
+    async verifyPassword(password, storedHash) {
+        if (!storedHash || typeof password !== 'string') return false;
+        if (storedHash.startsWith('salted_sha256$')) {
+            const parts = storedHash.split('$');
+            if (parts.length !== 3) return false;
+            const computed = await this.hashPassword(`${parts[1]}:${password}`);
+            return computed === parts[2];
+        }
+        const legacyHash = await this.hashPassword(password);
+        return storedHash === legacyHash;
+    }
+
     async createPlanRequest(reqObj) {
         const baseReq = {
             ...reqObj,
@@ -231,7 +251,7 @@ class Database {
     }
 
     async createUser(userObj) {
-        const hashedPassword = await this.hashPassword(userObj.password);
+        const hashedPassword = await this.hashPasswordSalted(userObj.password);
         
         let rawRole = userObj.role || 'farmer';
         if (rawRole === 'creator' || rawRole === 'creador') rawRole = 'global_owner';
@@ -570,7 +590,7 @@ class Database {
     }
 
     async updateUserPassword(userId, newPassword) {
-        const hashedPassword = await this.hashPassword(newPassword);
+        const hashedPassword = await this.hashPasswordSalted(newPassword);
         if (this.supabase) {
             const { error } = await this.supabase.from('users').update({ password: hashedPassword }).eq('id', userId);
             if (error) console.warn("[Supabase warning]:", error);
@@ -2206,9 +2226,9 @@ window.AuthObj = {
         const user = await window.DB.getUserByEmail(email);
         if (user) {
             console.log("Usuario encontrado en DB. Verificando password...");
-            const hashedInput = await window.DB.hashPassword(password);
+            const passwordMatches = await window.DB.verifyPassword(password, user.password);
             
-            if (user.password === hashedInput) {
+            if (passwordMatches) {
                 // Check if user is currently suspended
                 if (user.suspension_end && new Date(user.suspension_end) > new Date()) {
                     const suspensionEnd = new Date(user.suspension_end);

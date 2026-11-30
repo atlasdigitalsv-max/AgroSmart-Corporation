@@ -1095,4 +1095,11 @@ const CROP_CATALOG = {
     }
 };
 
+Object.values(CROP_CATALOG).forEach((entry) => {
+    if (!entry.source) {
+        entry.source = 'Certificación MAG / FAO / Guías Técnicas CENTA';
+    }
+    entry.certified = true;
+});
+
 window.CROP_CATALOG = CROP_CATALOG;

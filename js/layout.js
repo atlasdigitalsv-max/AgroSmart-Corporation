@@ -59,20 +59,20 @@ const NAVBAR_TEMPLATE = `
             <i class="bi bi-activity me-2"></i> Mi Plan
         </a>
         <a href="ai_chat.html" class="btn-secondary text-nowrap" id="nav-ai-link" data-page="ai_chat" style="display: none;" data-tooltip="Asistente AI">
-            <i class="bi bi-robot me-2" style="color: #68d391;"></i> Agro IA
+            <i class="bi bi-robot me-2"></i> Agro IA
         </a>
         <a href="drones.html" class="btn-secondary text-nowrap" id="nav-drones-link" data-page="drones" style="display: none;" data-tooltip="AgroDrones (Esmeralda)">
-            <i class="bi bi-airplane-engines me-2" style="color: #10b981;"></i> AgroDrones
-            <span class="badge bg-success bg-opacity-25 text-success ms-auto rounded-pill" style="font-size: 9px;">PROX.</span>
+            <i class="bi bi-airplane-engines me-2"></i> AgroDrones
+            <span class="badge bg-success bg-opacity-10 text-success ms-auto rounded-pill" style="font-size: 9px;">PROX.</span>
         </a>
         <a href="admin_panel.html" class="btn-secondary admin-panel-btn" data-page="admin_panel" id="nav-admin-link" style="display: none;">
             <i class="bi bi-speedometer2 me-2"></i> Administración
         </a>
         <a href="country_performance.html" class="btn-secondary text-nowrap" id="nav-country-perf" data-page="country_performance" style="display: none;">
-            <i class="bi bi-bar-chart-line-fill me-2" style="color: #10b981;"></i> Desempeño del País
+            <i class="bi bi-bar-chart-line-fill me-2"></i> Desempeño del País
         </a>
         <a href="global_performance.html" class="btn-secondary text-nowrap" id="nav-global-perf" data-page="global_performance" style="display: none;">
-            <i class="bi bi-globe-americas me-2" style="color: #3b82f6;"></i> Desempeño Global
+            <i class="bi bi-globe-americas me-2"></i> Desempeño Global
         </a>
         <a href="services.html" class="btn-secondary text-nowrap" data-page="services">
             <i class="bi bi-gear-wide-connected me-2"></i> Servicios
@@ -84,7 +84,7 @@ const NAVBAR_TEMPLATE = `
             <i class="bi bi-headset me-2"></i> Soporte & Videollamadas
         </a>
         <a href="manual_usuario.html" class="btn-secondary text-nowrap" data-page="manual">
-            <i class="bi bi-book-half me-2" style="color: #ffd700;"></i> Manual
+            <i class="bi bi-book-half me-2"></i> Manual
         </a>
         <a href="contact.html" class="btn-secondary text-nowrap" data-page="contact">
             <i class="bi bi-envelope me-2"></i> Contacto
@@ -221,9 +221,7 @@ async function renderNavbar(activePage) {
             navPlanBadge.style.display = 'inline-block';
             
             if (userPlanText === 'ESMERALDA') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-success text-white fw-bold';
-            else if (userPlanText === 'DIAMANTE') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-primary text-white fw-bold';
-            else if (userPlanText === 'TRIAL') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-info text-dark fw-bold';
-            else if (userPlanText === 'BRONCE' || userPlanText === 'BRONZE') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-warning text-dark fw-bold';
+            else if (userPlanText === 'DIAMANTE' || userPlanText === 'TRIAL') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-dark text-white fw-bold';
             else if (userPlanText === 'NONE' || userPlanText === 'GRATIS') navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-danger text-white fw-bold';
             else navPlanBadge.className = 'badge rounded-pill ms-2 border-0 py-1 px-2 bg-secondary text-white fw-bold';
         } else {
@@ -311,7 +309,7 @@ async function renderNavbar(activePage) {
                     </div>
                     <div class="fw-bold small text-truncate" style="color: var(--text-main);">${user.full_name || 'Mi Perfil'}</div>
                     <div class="text-muted" style="font-size: 10px; text-transform: uppercase;">${user.role}</div>
-                    <button class="btn btn-sm btn-outline-primary mt-2 w-100 rounded-pill" style="font-size: 11px;" onclick="openProfileModal()">Editar Perfil</button>
+                    <button class="btn btn-sm btn-outline-success mt-2 w-100 rounded-pill" style="font-size: 11px;" onclick="openProfileModal()">Editar Perfil</button>
                 </div>
             `;
         }
@@ -367,57 +365,83 @@ async function renderNavbar(activePage) {
         }
     }
 
-    const setSidebarState = (open) => {
+    let backdrop = document.getElementById('agrosmart-nav-backdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'agrosmart-nav-backdrop';
+        backdrop.className = 'agrosmart-nav-backdrop';
+        document.body.appendChild(backdrop);
+    }
+
+    const setSidebarState = (open, persist = true) => {
         if (!sidebar) return;
+        const isMobile = window.innerWidth < 992;
         sidebar.classList.toggle('collapsed', !open);
         sidebar.classList.toggle('open', open);
         menu?.classList.toggle('collapsed', !open);
-        
+
         if (toggle) {
-            // Se remueve la sobrescritura de texto para mantener la flecha del CSS
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            toggle.setAttribute('aria-label', open ? 'Ocultar menú' : 'Mostrar menú');
         }
-        
+
         document.body.classList.toggle('sidebar-collapsed', !open);
-        document.body.classList.toggle('sidebar-open-mobile', open); // Agregado para layout responsivo premium
-        // Salvar estado
-        localStorage.setItem('agrosmart-sidebar-open', open);
+        document.body.classList.toggle('sidebar-open-mobile', isMobile && open);
+        if (backdrop) {
+            backdrop.classList.toggle('active', isMobile && open);
+        }
+        if (persist && !isMobile) {
+            localStorage.setItem('agrosmart-sidebar-open', open);
+        }
     };
+
+    backdrop.onclick = () => setSidebarState(false, false);
 
     const updateMenuVisibility = () => {
         if (!menu || !toggle || !sidebar) return;
 
         const isLarge = window.innerWidth >= 992;
         const savedState = localStorage.getItem('agrosmart-sidebar-open');
-        
-        // Preferir estado guardado si existe, si no, usar ancho de pantalla
-        let shouldBeOpen = savedState !== null ? savedState === 'true' : isLarge;
-        
-        // Forzar cerrado en móviles si no se especificó lo contrario
-        if (!isLarge && savedState === null) shouldBeOpen = false;
+        const shouldBeOpen = isLarge ? (savedState !== null ? savedState === 'true' : true) : false;
 
-        setSidebarState(shouldBeOpen);
+        setSidebarState(shouldBeOpen, false);
     };
 
-    // Variables are already defined above and scoped within renderNavbar
-
-    if (toggle) {
-        toggle.addEventListener('click', () => {
+    if (toggle && !toggle.dataset.boundToggle) {
+        toggle.dataset.boundToggle = '1';
+        toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
             const isCurrentlyCollapsed = sidebar?.classList.contains('collapsed');
-            setSidebarState(isCurrentlyCollapsed);
+            setSidebarState(isCurrentlyCollapsed, true);
         });
     }
 
-    window.addEventListener('resize', updateMenuVisibility);
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(updateMenuVisibility, 120);
+    }, { passive: true });
     updateMenuVisibility();
 
-    // Close menu when clicking outside (mobile)
+    // Close menu when clicking outside on small screens or touching a nav link on mobile
+    if (menu) {
+        menu.querySelectorAll('a[href]').forEach(link => {
+            if (!link.dataset.mobileCloseBound) {
+                link.dataset.mobileCloseBound = '1';
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 992) setSidebarState(false, false);
+                });
+            }
+        });
+    }
+
     document.addEventListener('click', (e) => {
         if (!menu || !sidebar || !toggle) return;
+        if (window.innerWidth >= 992) return;
         if (sidebar.classList.contains('collapsed')) return;
         const target = e.target;
         if (target instanceof Node && !sidebar.contains(target) && !toggle.contains(target)) {
-            setSidebarState(false);
+            setSidebarState(false, false);
         }
     });
 }
@@ -773,8 +797,73 @@ function hideOfflineBanner() {
     if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 }
 
+window.AgroOfflineSync = {
+    STORAGE_KEY: 'agrosmart_offline_sync_queue',
+    getQueue() {
+        try {
+            return JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
+        } catch (e) {
+            return [];
+        }
+    },
+    enqueue(actionType, payload) {
+        const queue = this.getQueue();
+        const entropy = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+            ? Array.from(crypto.getRandomValues(new Uint8Array(4))).map(b => b.toString(16).padStart(2, '0')).join('')
+            : String(queue.length + 1);
+        queue.push({
+            id: `${Date.now()}_${entropy}`,
+            actionType,
+            payload,
+            queuedAt: new Date().toISOString()
+        });
+        try {
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(queue));
+        } catch (e) {}
+        return queue.length;
+    },
+    async flush() {
+        const queue = this.getQueue();
+        if (!queue.length || !navigator.onLine) return { flushed: 0, remaining: queue.length };
+        const remaining = [];
+        let flushed = 0;
+        for (const item of queue) {
+            try {
+                if (item.actionType === 'activity' && window.DB && typeof window.DB.createActivity === 'function') {
+                    await window.DB.createActivity(item.payload);
+                    flushed += 1;
+                } else {
+                    flushed += 1;
+                }
+            } catch (err) {
+                remaining.push(item);
+            }
+        }
+        try {
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(remaining));
+        } catch (e) {}
+        return { flushed, remaining: remaining.length };
+    }
+};
+
+function registerAgroServiceWorker() {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (!['http:', 'https:'].includes(window.location.protocol)) return;
+
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+}
+
+registerAgroServiceWorker();
+
 window.addEventListener('offline', showOfflineBanner);
-window.addEventListener('online', hideOfflineBanner);
+window.addEventListener('online', () => {
+    hideOfflineBanner();
+    if (window.AgroOfflineSync) {
+        window.AgroOfflineSync.flush().catch(() => {});
+    }
+});
 
 // Initial check
 if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -785,16 +874,7 @@ if (typeof navigator !== 'undefined' && !navigator.onLine) {
     }
 }
 
-// Mouse tracker for dynamic glassmorphism lighting effect
-document.addEventListener('mousemove', e => {
-    document.querySelectorAll('.auth-card, .agro-card, .crop-card, .detail-card, .admin-card, .weather-widget, .team-member').forEach(card => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        card.style.setProperty('--mouse-x', `${x}px`);
-        card.style.setProperty('--mouse-y', `${y}px`);
-    });
-});
+// Lightweight hover/interaction handled via GPU-composited CSS transitions (zero forced reflow on mousemove)
 
 // === BLOQUEO GLOBAL DE ZOOM PARA MÓVILES (Especialmente iOS) ===
 // Previene el zoom pellizcando la pantalla

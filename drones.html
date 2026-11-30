@@ -268,11 +268,47 @@
                         </div>
                     </div>
 
+                    <div class="mt-3 p-3 rounded-4 bg-white border shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-uppercase text-dark">
+                                <i class="bi bi-bezier2 text-success me-1"></i> Trayectoria Boustrophedon (En Tiempo Real)
+                            </span>
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1" id="mission-waypoints-count">0 waypoints</span>
+                        </div>
+                        <canvas id="drone-mission-canvas" width="520" height="220" class="w-100 rounded-3 border" style="background: linear-gradient(135deg, #06140e 0%, #0d2219 100%); height: 210px; display: block;"></canvas>
+                        <div class="row g-2 text-center mt-2 pt-2 border-top small">
+                            <div class="col-3">
+                                <div class="text-muted" style="font-size: 0.7rem;">ÁREA</div>
+                                <div class="fw-bold text-dark" id="mission-area-ha">0.00 ha</div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-muted" style="font-size: 0.7rem;">RECORRIDO</div>
+                                <div class="fw-bold text-dark" id="mission-distance-m">0 m</div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-muted" style="font-size: 0.7rem;">TIEMPO VUELO</div>
+                                <div class="fw-bold text-success" id="mission-est-time">0 min</div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-muted" style="font-size: 0.7rem;">BATERÍAS</div>
+                                <div class="fw-bold text-dark" id="mission-batteries">1</div>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button type="button" id="btn-export-waypoints" class="btn btn-sm btn-outline-success rounded-pill flex-grow-1 fw-semibold">
+                                <i class="bi bi-download me-1"></i> Exportar .waypoints (MAVLink)
+                            </button>
+                            <button type="button" id="btn-export-kml" class="btn btn-sm btn-outline-dark rounded-pill flex-grow-1 fw-semibold">
+                                <i class="bi bi-geo-alt me-1"></i> Exportar .kml (DJI / Earth)
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="mt-3 p-3 rounded-4 bg-light border d-flex align-items-start gap-3">
                         <i class="bi bi-shield-check text-success fs-4"></i>
                         <div class="small text-muted">
                             <strong class="text-dark d-block mb-1">Integración Nativa AgroSmart Esmeralda</strong>
-                            Las rutas KML/MAVLink generadas aquí se sincronizarán directamente con los polígonos registrados de tus parcelas y los mapas climáticos satelitales.
+                            Las rutas KML y MAVLink (`QGC WPL 110`) generadas aquí se calculan directamente sobre el polígono geodésico de tus parcelas para controladoras ArduPilot, PX4 y DJI Payload SDK.
                         </div>
                     </div>
                 </div>
@@ -346,6 +382,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/config.js"></script>
     <script src="js/database.js"></script>
+    <script src="js/drone-mission.js"></script>
     <script src="js/layout.js"></script>
     <script>
         const PROGRAMMABLE_DRONES = [
@@ -385,6 +422,8 @@
         ];
 
         let selectedDroneId = PROGRAMMABLE_DRONES[0].id;
+        let loadedCrops = [];
+        let lastMissionPlan = null;
 
         function renderDroneCards() {
             const grid = document.getElementById('drone-catalog-grid');
@@ -431,7 +470,141 @@
             const effectiveWidth = drone.baseSwath * (1 - overlap / 140) * (alt / 18 > 0.6 ? Math.min(1.3, alt / 18) : 0.7);
             const haPerHour = Math.max(2.5, (effectiveWidth * speed * 3600) / 10000).toFixed(1);
             document.getElementById('telemetry-coverage').textContent = `${haPerHour} ha/h`;
+
+            renderDroneMissionCanvas(drone, alt, speed, overlap);
         }
+
+        function getSelectedCropObject() {
+            const parcelSelect = document.getElementById('drone-parcel-select');
+            const selectedId = parcelSelect ? String(parcelSelect.value) : 'demo';
+            const match = loadedCrops.find(c => String(c.id) === selectedId);
+            return match || {
+                id: 'demo',
+                name: 'Parcela Principal (Demo)',
+                latitude: 9.0,
+                longitude: -79.5
+            };
+        }
+
+        function renderDroneMissionCanvas(drone, alt, speed, overlap) {
+            if (!window.AgroDroneMission) return;
+            const crop = getSelectedCropObject();
+            const polygon = window.AgroDroneMission.buildParcelPolygon(crop);
+            const plan = window.AgroDroneMission.generateLawnMowerWaypoints(polygon, {
+                altitude: alt,
+                speed: speed,
+                overlap: overlap,
+                baseSwath: drone.baseSwath
+            });
+            lastMissionPlan = { plan, crop, drone, altitude: alt, speed: speed, overlap: overlap };
+
+            const countEl = document.getElementById('mission-waypoints-count');
+            const areaEl = document.getElementById('mission-area-ha');
+            const distEl = document.getElementById('mission-distance-m');
+            const timeEl = document.getElementById('mission-est-time');
+            const batEl = document.getElementById('mission-batteries');
+
+            if (countEl) countEl.textContent = `${plan.waypoints.length} waypoints`;
+            if (areaEl) areaEl.textContent = `${plan.areaHa.toFixed(2)} ha`;
+            if (distEl) distEl.textContent = `${plan.totalDistanceM} m`;
+            if (timeEl) timeEl.textContent = `${plan.estTimeMin} min`;
+            if (batEl) batEl.textContent = String(plan.batterySwaps);
+
+            const canvas = document.getElementById('drone-mission-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            // Grid sutil de ingeniería
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.12)';
+            ctx.lineWidth = 1;
+            for (let x = 26; x < W; x += 26) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+            }
+            for (let y = 26; y < H; y += 26) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+            }
+
+            const allPts = [...plan.polygon, ...plan.waypoints];
+            if (allPts.length === 0) return;
+
+            let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+            allPts.forEach(p => {
+                if (p.lat < minLat) minLat = p.lat;
+                if (p.lat > maxLat) maxLat = p.lat;
+                if (p.lng < minLng) minLng = p.lng;
+                if (p.lng > maxLng) maxLng = p.lng;
+            });
+
+            const pad = 28;
+            const spanLng = Math.max(0.0001, maxLng - minLng);
+            const spanLat = Math.max(0.0001, maxLat - minLat);
+            const scale = Math.min((W - pad * 2) / spanLng, (H - pad * 2) / spanLat);
+            const offsetX = (W - spanLng * scale) / 2;
+            const offsetY = (H - spanLat * scale) / 2;
+
+            const toXY = (pt) => ({
+                x: offsetX + (pt.lng - minLng) * scale,
+                y: H - (offsetY + (pt.lat - minLat) * scale)
+            });
+
+            // Polígono de la parcela
+            ctx.beginPath();
+            plan.polygon.forEach((pt, idx) => {
+                const { x, y } = toXY(pt);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+            ctx.fill();
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Ruta ZigZag (Boustrophedon)
+            if (plan.waypoints.length > 0) {
+                ctx.beginPath();
+                plan.waypoints.forEach((wp, idx) => {
+                    const { x, y } = toXY(wp);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Nodos de waypoints
+                plan.waypoints.forEach((wp, idx) => {
+                    const { x, y } = toXY(wp);
+                    ctx.beginPath();
+                    ctx.arc(x, y, idx === 0 || idx === plan.waypoints.length - 1 ? 5 : 2.5, 0, Math.PI * 2);
+                    ctx.fillStyle = idx === 0 ? '#22c55e' : (idx === plan.waypoints.length - 1 ? '#f59e0b' : '#bae6fd');
+                    ctx.fill();
+                });
+            }
+        }
+
+        function triggerMissionDownload(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        window.generateCurrentDroneMission = function() {
+            if (!lastMissionPlan) updateTelemetryPreview();
+            return lastMissionPlan;
+        };
 
         window.selectDrone = function(id) {
             selectedDroneId = id;
@@ -483,9 +656,13 @@
             try {
                 const crops = await window.DB.getAllCrops(user);
                 if (crops && crops.length > 0) {
+                    loadedCrops = crops;
                     parcelSelect.innerHTML = crops.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
                 }
             } catch (e) {}
+            if (parcelSelect) {
+                parcelSelect.addEventListener('change', updateTelemetryPreview);
+            }
 
             // Restaurar pre-configuración guardada si existe
             const saved = localStorage.getItem(`agrodrones_preview_${user.id}`);
@@ -506,6 +683,31 @@
             ['range-altitude', 'range-speed', 'range-overlap'].forEach(id => {
                 document.getElementById(id).addEventListener('input', updateTelemetryPreview);
             });
+
+            const btnExportWp = document.getElementById('btn-export-waypoints');
+            if (btnExportWp) {
+                btnExportWp.addEventListener('click', () => {
+                    const m = window.generateCurrentDroneMission();
+                    if (!m || !window.AgroDroneMission) return;
+                    const txt = window.AgroDroneMission.exportMAVLinkWaypoints(m.plan.waypoints, {
+                        altitude: m.altitude,
+                        speed: m.speed
+                    });
+                    const slug = String(m.crop.name || 'parcela').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                    triggerMissionDownload(`agrosmart_${slug}.waypoints`, txt, 'text/plain;charset=utf-8');
+                });
+            }
+
+            const btnExportKml = document.getElementById('btn-export-kml');
+            if (btnExportKml) {
+                btnExportKml.addEventListener('click', () => {
+                    const m = window.generateCurrentDroneMission();
+                    if (!m || !window.AgroDroneMission) return;
+                    const kml = window.AgroDroneMission.exportKML(m.plan.polygon, m.plan.waypoints, `AgroSmart - ${m.crop.name}`);
+                    const slug = String(m.crop.name || 'parcela').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                    triggerMissionDownload(`agrosmart_${slug}.kml`, kml, 'application/vnd.google-earth.kml+xml');
+                });
+            }
 
             document.getElementById('drone-preview-form').addEventListener('submit', (e) => {
                 e.preventDefault();
