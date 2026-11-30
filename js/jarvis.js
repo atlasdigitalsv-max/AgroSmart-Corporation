@@ -1340,17 +1340,11 @@ REGLAS:
                 </div>
 
                 <!-- Panel de Idioma -->
-                <div class="text-start mb-3 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="text-start mb-1 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
                     <label class="fw-bold small text-light d-block mb-2"><i class="bi bi-globe me-1"></i> Idioma del Reconocimiento</label>
                     <select id="jarvis-lang-config" class="form-select border-0 shadow-sm text-white" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 12px 16px;">
                         ${langOptions}
                     </select>
-                </div>
-
-                <!-- Panel API Key OpenRouter compartida -->
-                <div class="text-start mb-1 p-3 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
-                    <label class="fw-bold small text-light d-block mb-2"><i class="bi bi-key me-1 text-info"></i> API Key OpenRouter (Opcional)</label>
-                    <input type="password" id="jarvis-openrouter-key" class="form-control border-0 shadow-sm text-white" value="${localStorage.getItem('agrosmart_custom_openrouter_key') || ''}" placeholder="sk-or-v1-... (usa motor local si está vacío)" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 10px 14px;">
                 </div>
             `,
             background: 'rgba(10, 15, 25, 0.96)',
@@ -1368,8 +1362,7 @@ REGLAS:
                     engine: document.getElementById('jarvis-engine-val').value,
                     elevenId: document.getElementById('jarvis-eleven-config').value,
                     lang: document.getElementById('jarvis-lang-config').value,
-                    voiceIdx: document.getElementById('jarvis-voice-config').value,
-                    openrouterKey: (document.getElementById('jarvis-openrouter-key')?.value || '').trim()
+                    voiceIdx: document.getElementById('jarvis-voice-config').value
                 }
             }
         }).then((result) => {

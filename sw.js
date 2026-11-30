@@ -10,12 +10,14 @@ const APP_SHELL = [
     './dashboard.html',
     './crop_detail.html',
     './crop_create.html',
+    './catalog.html',
+    './about.html',
     './drones.html',
     './ai_chat.html',
     './agrored.html',
-    './calendar.html',
+    './moon_calendar.html',
     './services.html',
-    './css/style.css',
+    './css/modern_agro.css',
     './js/config.js',
     './js/crop_catalog.js',
     './js/database.js',
@@ -24,7 +26,7 @@ const APP_SHELL = [
     './js/drone-mission.js',
     './js/edge-vision.js',
     './js/traceability.js',
-    './js/jarvis_assistant.js',
+    './js/jarvis.js',
     './js/ai_chat.js'
 ];
 

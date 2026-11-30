@@ -8,39 +8,64 @@
     'use strict';
 
     /**
-     * Clasificación determinista basada en índices espectrales RGB foliares (ExG, NGRDI, Clorosis, Necrosis).
+     * Clasificación fitosanitaria determinista basada en índices espectrales RGB foliares
+     * (ExG, NGRDI, Clorosis, Necrosis/Roya/Tizón y Cenicilla/Oídio/Plagas chupadoras).
+     * Nunca etiqueta como sano un cultivo cuyo tejido verde sano caiga por debajo del 65%
+     * o presente daño combinado >= 22%.
      */
     function classifySpectralStats(stats) {
         const healthyPct = Number(stats.healthyPct || 0);
         const chlorosisPct = Number(stats.chlorosisPct || 0);
         const necrosisPct = Number(stats.necrosisPct || 0);
+        const mildewPct = Number(stats.mildewPct || 0);
+        const rustRatio = Number(stats.rustRatio || 0);
         const avgExg = Number(stats.avgExg || 0);
         const avgNgrdi = Number(stats.avgNgrdi || 0);
+        const damagedTotalPct = chlorosisPct + necrosisPct + mildewPct;
 
         let diagnosis = 'Follaje Vigoroso y Sano';
+        let probableAgent = 'Sin patógenos visibles ni estrés severo';
         let severity = 'healthy';
-        let confidence = Math.min(96, Math.max(68, Math.round(70 + healthyPct * 0.25)));
+        let confidence = Math.min(96, Math.max(70, Math.round(72 + healthyPct * 0.22)));
         let recommendation = 'Mantener plan de fertilización y riego habitual. Vigor clorofílico óptimo.';
 
-        if (necrosisPct >= 14) {
-            diagnosis = 'Posible Infección Fúngica / Necrosis Foliar (Roya o Tizón)';
-            severity = 'critical';
-            confidence = Math.min(95, Math.round(72 + necrosisPct * 0.9));
-            recommendation = 'Aislar hojas severamente afectadas, evitar riego por aspersión nocturno y aplicar biocontrol (Trichoderma o caldo bordelés) en dosis técnica.';
-        } else if (chlorosisPct >= 22) {
-            diagnosis = 'Clorosis Activa (Posible Déficit de Nitrógeno / Hierro)';
-            severity = 'warning';
+        if (necrosisPct >= 10) {
+            if (rustRatio >= 0.35) {
+                diagnosis = 'Roya / Pústulas Foliares Activas (Lesiones Ocre-Anaranjadas)';
+                probableAgent = 'Hongos del orden Pucciniales (Roya del cafeto, maíz o frijol)';
+                severity = necrosisPct >= 22 ? 'critical' : 'warning';
+                confidence = Math.min(95, Math.round(74 + necrosisPct * 0.85));
+                recommendation = 'Retirar hojas severamente afectadas, aplicar caldo bordelés o fungicida cúprico/biocontrol (Trichoderma / Bacillus subtilis) al atardecer y mejorar ventilación entre surcos.';
+            } else {
+                diagnosis = 'Necrosis Foliar Severa / Tizón o Antracnosis';
+                probableAgent = 'Patógeno fúngico o bacteriano (Phytophthora, Alternaria o Colletotrichum)';
+                severity = necrosisPct >= 22 ? 'critical' : 'warning';
+                confidence = Math.min(95, Math.round(74 + necrosisPct * 0.85));
+                recommendation = 'Podar tejido necrótico (quemado o marrón oscuro), suspender riego por aspersión nocturno, desinfectar herramientas y aplicar biofungicida preventivo.';
+            }
+        } else if (mildewPct >= 14) {
+            diagnosis = 'Oídio (Cenicilla Polvorienta) o Raspado por Trips / Mosca Blanca';
+            probableAgent = 'Hongo superficial blanco/cenizo o plaga chupadora en haz y envés';
+            severity = mildewPct >= 28 ? 'critical' : 'warning';
+            confidence = Math.min(92, Math.round(70 + mildewPct * 0.7));
+            recommendation = 'Inspeccionar el envés con lupa buscando ninfas o micelio blanco. Aplicar bicarbonato potásico, azufre agrícola en horas frescas o jabón potásico + aceite de Neem.';
+        } else if (chlorosisPct >= 16) {
+            diagnosis = 'Clorosis Activa (Déficit Nutricional N/Fe/Mg o Virosis)';
+            probableAgent = 'Pérdida marcada de clorofila o estrés por absorción radicular';
+            severity = chlorosisPct >= 34 ? 'critical' : 'warning';
             confidence = Math.min(93, Math.round(70 + chlorosisPct * 0.65));
-            recommendation = 'Verificar pH del suelo y fraccionar aplicación nitrogenada o quelatos de hierro foliar al atardecer.';
-        } else if (avgNgrdi < 0.02 && healthyPct < 35) {
-            diagnosis = 'Estrés Hídrico o Escasa Cobertura Vegetal Detectada';
-            severity = 'warning';
-            confidence = 78;
-            recommendation = 'Revisar humedad radicular de inmediato y validar si el enfoque de la cámara capturó la hoja completa.';
+            recommendation = 'Si amarillea en hojas viejas sugiere déficit de Nitrógeno; en brotes nuevos revisa pH y aplica quelatos de Hierro/Magnesio. Verifica también ausencia de mosca blanca o pulgones.';
+        } else if (healthyPct < 65 || damagedTotalPct >= 22 || avgExg < 10) {
+            diagnosis = 'Estrés Vegetativo / Daño Mixto Detectado';
+            probableAgent = 'Degradación foliar parcial combinada (estrés hídrico, térmico o inicio de plaga)';
+            severity = healthyPct < 40 ? 'critical' : 'warning';
+            confidence = Math.min(90, Math.max(72, Math.round(75 + (100 - healthyPct) * 0.18)));
+            recommendation = 'El tejido verde sano está por debajo del umbral óptimo (<65%). Revisa humedad del suelo, envés foliar y raíces; realiza aplicación foliar bioestimulante y corrige lámina de riego.';
         }
 
         return {
             diagnosis,
+            probableAgent,
             severity,
             confidence,
             recommendation,
@@ -48,6 +73,7 @@
                 healthyPct: Number(healthyPct.toFixed(1)),
                 chlorosisPct: Number(chlorosisPct.toFixed(1)),
                 necrosisPct: Number(necrosisPct.toFixed(1)),
+                mildewPct: Number(mildewPct.toFixed(1)),
                 avgExg: Number(avgExg.toFixed(2)),
                 avgNgrdi: Number(avgNgrdi.toFixed(3))
             }
@@ -55,8 +81,8 @@
     }
 
     /**
-     * Analiza una imagen base64 en el navegador sin conexión usando Canvas + Índices Espectrales RGB.
-     * Genera mapa de calor diagnóstico superpuesto (verde = sano, ámbar = clorosis, rojo = necrosis).
+     * Analiza una imagen base64 en el navegador sin conexión usando segmentación espectral RGB.
+     * Mapa diagnóstico: verde = tejido sano, ámbar = clorosis, rojo = necrosis/tizón/roya, cian = cenicilla/plaga blanca.
      */
     async function analyzeLeafImage(base64Url) {
         if (typeof document === 'undefined') {
@@ -76,12 +102,13 @@
 
                 const frame = ctx.getImageData(0, 0, W, H);
                 const d = frame.data;
-                const totalPixels = W * H;
 
-                let leafPixels = 0;
+                let tissuePixels = 0;
                 let healthyCount = 0;
                 let chlorosisCount = 0;
                 let necrosisCount = 0;
+                let rustOrangeCount = 0;
+                let mildewCount = 0;
                 let exgSum = 0;
                 let ngrdiSum = 0;
 
@@ -89,37 +116,67 @@
                     const r = d[i], g = d[i + 1], b = d[i + 2];
                     const exg = (2 * g) - r - b;
                     const ngrdi = (g - r) / (g + r + 1);
-
-                    // Filtrar fondo blanco/cielo muy brillante o negro absoluto
                     const brightness = (r + g + b) / 3;
-                    if (brightness > 242 || brightness < 18) continue;
+                    const maxC = Math.max(r, g, b);
+                    const minC = Math.min(r, g, b);
+                    const chroma = maxC - minC;
 
-                    leafPixels++;
-                    exgSum += exg;
-                    ngrdiSum += ngrdi;
+                    // Excluir fondo blanco puro o sombra negra absoluta
+                    if (brightness > 244 || brightness < 12) continue;
 
-                    // Detección espectral de tejido vegetal sano vs clorótico vs necrótico
-                    if (exg > 18 && g > r && g > b) {
+                    // 1. Tejido verde vigoroso sano
+                    if (exg > 15 && g > r && g >= b && ngrdi > 0.01) {
                         healthyCount++;
-                        // Sutil realce esmeralda en mapa diagnóstico
-                        d[i + 1] = Math.min(255, g + 22);
-                    } else if (r > 110 && g > 95 && b < 110 && (r - b) > 30) {
+                        tissuePixels++;
+                        exgSum += exg;
+                        ngrdiSum += ngrdi;
+                        d[i + 1] = Math.min(255, g + 18);
+                        continue;
+                    }
+
+                    // 2. Clorosis amarilla / verde-amarillenta
+                    if (r > 95 && g > 85 && (r - b) > 22 && g >= b + 10 && r >= g - 12) {
                         chlorosisCount++;
-                        // Resaltado ámbar
+                        tissuePixels++;
+                        exgSum += exg;
+                        ngrdiSum += ngrdi;
                         d[i] = 245; d[i + 1] = 175; d[i + 2] = 25;
-                    } else if (r > b + 15 && r > g - 5 && brightness < 135) {
+                        continue;
+                    }
+
+                    // 3. Necrosis / Roya / Tizón / Manchas marrones u oscuras
+                    const isBrownOrRust = (r > g + 6 && r > b + 12) || (r > 85 && g > 40 && g < 145 && b < 95 && r >= g);
+                    const isDarkLesion = (brightness < 95 && chroma > 8 && g <= r + 4 && exg < 10);
+                    if (isBrownOrRust || isDarkLesion) {
                         necrosisCount++;
-                        // Resaltado rojo diagnóstico
-                        d[i] = 235; d[i + 1] = 55; d[i + 2] = 55;
+                        tissuePixels++;
+                        if (r > g * 1.18 && g > b * 1.15 && brightness > 65) {
+                            rustOrangeCount++;
+                        }
+                        exgSum += exg;
+                        ngrdiSum += ngrdi;
+                        d[i] = 232; d[i + 1] = 52; d[i + 2] = 52;
+                        continue;
+                    }
+
+                    // 4. Manchas cenizas / oídio / daños blanquecinos dentro de hoja
+                    if (chroma < 26 && brightness >= 145 && brightness <= 238) {
+                        mildewCount++;
+                        tissuePixels++;
+                        exgSum += exg;
+                        ngrdiSum += ngrdi;
+                        d[i] = 56; d[i + 1] = 189; d[i + 2] = 248;
                     }
                 }
 
                 ctx.putImageData(frame, 0, 0);
-                const denom = Math.max(1, leafPixels || totalPixels);
+                const denom = Math.max(1, tissuePixels);
                 const result = classifySpectralStats({
                     healthyPct: (healthyCount / denom) * 100,
                     chlorosisPct: (chlorosisCount / denom) * 100,
                     necrosisPct: (necrosisCount / denom) * 100,
+                    mildewPct: (mildewCount / denom) * 100,
+                    rustRatio: necrosisCount > 0 ? rustOrangeCount / necrosisCount : 0,
                     avgExg: exgSum / denom,
                     avgNgrdi: ngrdiSum / denom
                 });

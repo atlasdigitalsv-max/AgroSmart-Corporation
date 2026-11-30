@@ -76,47 +76,46 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show Typing Indicator
         const typingId = showTypingIndicator();
 
-        // Pillar 3: Local Edge Vision Spectral Analysis (works 100% offline & zero cost)
-        let edgeReport = null;
-        if (img && window.AgroEdgeVision && typeof window.AgroEdgeVision.analyzeLeafImage === 'function') {
-            try {
-                edgeReport = await window.AgroEdgeVision.analyzeLeafImage(img);
-            } catch (visionErr) {}
-        }
-
         try {
-            const response = await fetchOpenRouterAPI(chatHistory);
+            const response = await fetchOpenRouterAPI(chatHistory, { hasImage: !!img });
             removeTypingIndicator(typingId);
-            
+
             if (response.error) {
                 throw new Error(response.error.message || 'Error desconocido de la API');
             }
 
-            if (edgeReport) {
-                const edgeMd = formatEdgeVisionMarkdown(edgeReport);
-                addMessageToUI('ai', edgeMd, edgeReport.heatmapUrl);
-            }
-
-            const aiText = response.choices[0].message.content;
-            chatHistory.push({ role: 'assistant', content: aiText });
-            addMessageToUI('ai', aiText);
-
-        } catch (error) {
-            removeTypingIndicator(typingId);
-            if (edgeReport) {
-                const offlineMd = formatEdgeVisionMarkdown(edgeReport) + `\n\n> *Modo Offline Activo: diagnóstico espectral generado 100% localmente en tu dispositivo sin conexión a la nube.*`;
+            if (response.source === 'cloud') {
+                // Respuesta en línea directa desde IA en la nube (sin activar modo offline local)
+                const aiText = response.choices[0].message.content;
+                chatHistory.push({ role: 'assistant', content: aiText });
+                addMessageToUI('ai', aiText);
+            } else if (img && window.AgroEdgeVision && typeof window.AgroEdgeVision.analyzeLeafImage === 'function') {
+                // Solo en Modo Offline o sin acceso a la nube: diagnóstico espectral local
+                const edgeReport = await window.AgroEdgeVision.analyzeLeafImage(img);
+                const offlineMd = formatEdgeVisionMarkdown(edgeReport) +
+                    `\n\n> *Modo Offline Activo: análisis espectral y recomendaciones generados localmente sin conexión a internet.*`;
                 chatHistory.push({ role: 'assistant', content: offlineMd });
                 addMessageToUI('ai', offlineMd, edgeReport.heatmapUrl);
-                return;
+            } else {
+                const aiText = response.choices[0].message.content;
+                chatHistory.push({ role: 'assistant', content: aiText });
+                addMessageToUI('ai', aiText);
             }
-            Swal.fire({
-                icon: 'error',
-                title: 'Error de Conexión',
-                text: error.message || 'No se pudo contactar con la IA. Verifica tu API Key o conexión.',
-                confirmButtonColor: '#10b981'
-            });
-            // Remove the failed message from history
-            chatHistory.pop();
+        } catch (error) {
+            removeTypingIndicator(typingId);
+            if (img && window.AgroEdgeVision && typeof window.AgroEdgeVision.analyzeLeafImage === 'function') {
+                try {
+                    const edgeReport = await window.AgroEdgeVision.analyzeLeafImage(img);
+                    const offlineMd = formatEdgeVisionMarkdown(edgeReport) +
+                        `\n\n> *Modo Offline Activo: análisis espectral generado localmente al no haber conexión con la nube.*`;
+                    chatHistory.push({ role: 'assistant', content: offlineMd });
+                    addMessageToUI('ai', offlineMd, edgeReport.heatmapUrl);
+                    return;
+                } catch (visionErr) {}
+            }
+            const localReply = await generateLocalAgronomicResponse(chatHistory);
+            chatHistory.push({ role: 'assistant', content: localReply });
+            addMessageToUI('ai', localReply);
         }
     });
 
@@ -128,11 +127,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('model-select').selectedIndex = 0;
     }
     currentModel = document.getElementById('model-select').value;
-
-    const customKeyInput = document.getElementById('custom-openrouter-key');
-    if (customKeyInput) {
-        customKeyInput.value = localStorage.getItem('agrosmart_custom_openrouter_key') || '';
-    }
     
     // Update the UI immediately with the loaded model name
     updateAllAIBubbles();
@@ -301,6 +295,59 @@ function removeTypingIndicator(id) {
     if (bubble) bubble.remove();
 }
 
+const OFFLINE_AGRO_KB = [
+    {
+        keywords: ['roya', 'puccinia', 'hemileia', 'pustula', 'anaranjad'],
+        title: '🍂 Control de Roya (Hongo Pucciniales / Hemileia)',
+        body: `- **Síntoma típico:** Pústulas polvorientas amarillo-anaranjadas o marrón óxido en el envés de la hoja.\n- **Manejo cultural:** Poda sanitaria de hojas bajas muy afectadas, control de malezas y regulación de sombra para bajar la humedad foliar.\n- **Control biológico / preventivo:** Caldo bordelés o sulfato de cobre pentahidratado al 0.25%, más aplicaciones alternadas de *Bacillus subtilis* o *Trichoderma harzianum* al atardecer.`
+    },
+    {
+        keywords: ['tizon', 'phytophthora', 'alternaria', 'tizón', 'mancha negra', 'antracnosis', 'colletotrichum'],
+        title: '🔥 Manejo de Tizón Tardío/Temprano y Antracnosis',
+        body: `- **Síntoma típico:** Manchas marrón oscuro o negras con halos amarillos, hundidas en tallos/frutos o con avance rápido tras lluvias.\n- **Acción inmediata:** Suspender riego por aspersión nocturno; regar solo por goteo o surco en la mañana. Retirar y enterrar fuera de la parcela las hojas necróticas.\n- **Tratamiento recomendado:** Aplicar extracto de cola de caballo + cobre preventivo o biofungicida (*Trichoderma* / fosfito potásico) tras cada lluvia intensa.`
+    },
+    {
+        keywords: ['oidio', 'oídio', 'cenicilla', 'mildiu', 'polvo blanco'],
+        title: '❄️ Control de Oídio (Cenicilla) y Mildiu',
+        body: `- **Síntoma típico:** Polvillo blanco o cenizo superficial en el haz de hojas y brotes jóvenes (oídio) o manchas aceitosas amarillas con pelusa gris debajo (mildiu).\n- **Tratamiento ecológico:** Mezcla de bicarbonato de potasio (5 g/L de agua + 2 ml de jabón potásico) cada 7 días, o azufre agrícola mojable aplicado temprano en la mañana (evitar si T° > 30°C).`
+    },
+    {
+        keywords: ['pulgon', 'pulgón', 'afido', 'áfido', 'mosca blanca', 'trips', 'arana roja', 'araña roja', 'cochinilla', 'acaro'],
+        title: '🪲 Control de Plagas Chupadoras (Pulgón, Mosca Blanca, Trips, Ácaros)',
+        body: `- **Daño visible:** Hojas enrolladas o deformadas, melaza pegajosa (fumagina negra), puntos plateados o telarañas finas en el envés.\n- **Protocolo inmediato:** Instalar trampas cromáticas amarillas (mosca blanca/pulgón) y azules (trips).\n- **Control biológico:** Pulverizar jabón potásico (10–15 ml/L) + aceite de Neem (3–5 ml/L) cubriendo especialmente el envés de las hojas al caer la tarde; para ácaros, reforzar con azufre líquido o extracto de ajo-ají.`
+    },
+    {
+        keywords: ['gusano', 'cogollero', 'spodoptera', 'oruga', 'larva', 'broca', 'picudo', 'minador'],
+        title: '🐛 Control de Orugas, Gusano Cogollero y Barrenadores',
+        body: `- **Daño visible:** Ventanas transparentes o mordeduras irregulares en cogollo, aserrín o granos perforados (broca del café).\n- **Control biológico de alta eficacia:** Aplicar *Bacillus thuringiensis* var. *kurstaki* (Bt) dirigido al cogollo al atardecer cada 7–10 días cuando las larvas son pequeñas.\n- **Trampeo y cultural:** Trampas con feromonas sexuales o alcohol/melaza (para broca) y recolección manual en focos iniciales.`
+    },
+    {
+        keywords: ['riego', 'agua', 'sequia', 'sequía', 'humedad', 'et0', 'etc', 'hidric'],
+        title: '💧 Riego de Precisión con Modelo FAO-56',
+        body: `- **Cálculo AgroSmart:** La demanda diaria neta es \`ETc = ET₀ × Kc − Lluvia efectiva\`.\n- **Regla práctica por humedad radicular:** Mantener humedad entre **35% y 60%**; por debajo de **28%** existe riesgo crítico de marchitez y cierre estomático.\n- **Mejor horario:** Regar entre **05:00–08:00 AM** o **05:30–07:00 PM** para reducir pérdidas por evaporación hasta en un **35%** frente al riego al mediodía.`
+    },
+    {
+        keywords: ['ph', 'acido', 'ácido', 'alcalino', 'cal', 'dolomita', 'salinidad', 'ce', 'conductividad'],
+        title: '⚗️ Corrección de pH y Conductividad Eléctrica (CE)',
+        body: `- **Rango óptimo general:** \`pH 6.0 – 6.8\` para máxima absorción de N, P, K y micronutrientes.\n- **Suelo ácido (< 5.5):** Aplicar cal agrícola o cal dolomita (si además falta Magnesio) incorporada 30 días antes de la siembra.\n- **Suelo alcalino (> 7.5):** Incorporar materia orgánica compostada y azufre elemental para liberar Hierro y Zinc bloqueados.\n- **Salinidad (CE > 2.2 dS/m):** Realizar riegos de lavado profundo sin fertilizante para desplazar sales de la zona radicular.`
+    },
+    {
+        keywords: ['clorosis', 'amarill', 'deficiencia', 'hierro', 'nitrogeno', 'nitrógeno', 'fosforo', 'fósforo', 'potasio', 'calcio', 'magnesio'],
+        title: '🧬 Diagnóstico Rápido de Deficiencias Nutricionales',
+        body: `- **Hojas viejas amarillas uniformes:** Déficit de **Nitrógeno (N)** → fraccionar urea, nitrato de amonio o biol rico en N.\n- **Hojas nuevas amarillas con nervaduras verdes:** Déficit de **Hierro (Fe)** → revisar pH alto y aplicar quelato Fe-EDDHA.\n- **Amarillamiento entre nervios en hojas viejas:** Déficit de **Magnesio (Mg)** → aplicar sulfato de magnesio foliar (5 g/L).\n- **Bordes quemados / frutos pequeños:** Déficit de **Potasio (K)** → aplicar sulfato o nitrato de potasio en floración y llenado.\n- **Pudrición apical en tomate/chile:** Déficit de **Calcio (Ca)** y estrés hídrico irregular.`
+    },
+    {
+        keywords: ['esp32', 'sensor', 'iot', 'arduino', 'usb', 'webserial'],
+        title: '📡 Conexión de Sensores de Suelo ESP32 (WebSerial)',
+        body: `- Conecta tu placa **ESP32** (CP210x, CH340, FTDI o USB nativo) por USB al equipo.\n- Configura el firmware a **115200 baudios** enviando una línea JSON por lectura: \`{"moisture": 46.2, "temp": 24.1, "ph": 6.4, "ec": 1.38}\`.\n- En **Inicio → Telemetría IoT en Vivo**, haz clic en **Conectar ESP32 USB** para recibir datos reales al instante.`
+    },
+    {
+        keywords: ['qr', 'pasaporte', 'trazabilidad', 'sha', 'certificado'],
+        title: '🔖 Pasaporte Agrícola Verificable (SHA-256 + QR)',
+        body: `- En el detalle de cada parcela (**Ver Parcela**), AgroSmart calcula una huella criptográfica **SHA-256** con coordenadas geodésicas, fecha de siembra, bitácoras de abono y ahorro hídrico FAO-56.\n- Puedes generar el **código QR SVG 100% offline** e imprimir el Certificado Digital para compradores y auditorías.`
+    }
+];
+
 async function generateLocalAgronomicResponse(messages) {
     const lastMsg = messages[messages.length - 1];
     let userText = '';
@@ -315,29 +362,40 @@ async function generateLocalAgronomicResponse(messages) {
 
     const normalized = userText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-    if (hasImage) {
-        return `### 🔍 Diagnóstico Visual Preliminar (Modo Local)\n\nHe recibido la fotografía de tu cultivo. Para completar una evaluación de precisión:\n- **Revisa el envés de las hojas** buscando manchas cloróticas, esporas blancas/anaranjadas (roya u oídio) o insectos chupadores.\n- **Estrés hídrico vs. nutricional:** Si el amarillamiento empieza en hojas viejas (inferiores), suele indicar deficiencia de **Nitrógeno (N)**; si ocurre en brotes nuevos, revisa **Hierro (Fe) o Magnesio (Mg)**.\n- **Acción recomendada:** Registra la incidencia en la ficha de tu parcela en **AgroSmart** y programa una inspección preventiva.`;
+    if (hasImage && window.AgroEdgeVision && typeof window.AgroEdgeVision.analyzeLeafImage === 'function') {
+        try {
+            const imgPart = Array.isArray(lastMsg.content) ? lastMsg.content.find(p => p.type === 'image_url') : null;
+            if (imgPart?.image_url?.url) {
+                const rep = await window.AgroEdgeVision.analyzeLeafImage(imgPart.image_url.url);
+                return formatEdgeVisionMarkdown(rep);
+            }
+        } catch (e) {}
     }
 
-    // Buscar coincidencia en el catálogo agronómico real
+    // 1. Buscar coincidencia con las 83 fichas certificadas de CROP_CATALOG y con la enciclopedia fitosanitaria offline
+    let cropMatch = null;
+    let cropSection = '';
     if (window.CROP_CATALOG) {
         const catalogValues = Object.values(window.CROP_CATALOG);
-        const match = catalogValues.find(c => {
+        cropMatch = catalogValues.find(c => {
             const cName = (c.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const sciName = (c.scientific_name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             const cleanBase = cName.split('(')[0].trim();
-            return (cName && normalized.includes(cName)) || (cleanBase && cleanBase.length >= 3 && normalized.includes(cleanBase));
+            return (cName && normalized.includes(cName))
+                || (cleanBase && cleanBase.length >= 3 && normalized.includes(cleanBase))
+                || (sciName && normalized.includes(sciName));
         });
-        if (match) {
-            const tempStr = (match.min_temp !== undefined && match.max_temp !== undefined) ? `${match.min_temp}°C – ${match.max_temp}°C` : 'Templado / Cálido';
-            const humStr = (match.min_humidity !== undefined && match.max_humidity !== undefined) ? `${match.min_humidity}% – ${match.max_humidity}%` : '60% – 80%';
-            const fertStr = Array.isArray(match.fertilizer_plan) && match.fertilizer_plan.length > 0
-                ? match.fertilizer_plan.map(f => `Día ${f.day}: ${f.product} (${f.dose})`).join(' · ')
+        if (cropMatch) {
+            const tempStr = (cropMatch.min_temp !== undefined && cropMatch.max_temp !== undefined) ? `${cropMatch.min_temp}°C – ${cropMatch.max_temp}°C` : 'Templado / Cálido';
+            const humStr = (cropMatch.min_humidity !== undefined && cropMatch.max_humidity !== undefined) ? `${cropMatch.min_humidity}% – ${cropMatch.max_humidity}%` : '60% – 80%';
+            const fertStr = Array.isArray(cropMatch.fertilizer_plan) && cropMatch.fertilizer_plan.length > 0
+                ? cropMatch.fertilizer_plan.map(f => `Día ${f.day}: ${f.product} (${f.dose})`).join(' · ')
                 : 'Aplicar fórmula equilibrada NPK según etapa fenológica.';
-            return `### 🌱 Guía Técnica para **${match.name}** (*${match.scientific_name || 'Cultivo certificado'}*)\n\n- **Temperatura óptima:** ${tempStr}\n- **Humedad ideal:** ${humStr}\n- **Suelo recomendado:** ${match.soil_type || 'Franco bien drenado'}\n- **Notas técnicas:** ${match.description || 'Requiere monitoreo de humedad y drenaje adecuado.'}\n- **Plan de fertilización:** ${fertStr}\n\n💡 *Consejo AgroSmart:* Registra este cultivo en **Registrar Parcela** para activar recordatorios automáticos de abonado.`;
+            cropSection = `### 🌱 Ficha Certificada: **${cropMatch.name}** (*${cropMatch.scientific_name || 'Cultivo certificado'}*)\n\n- **Temperatura óptima:** ${tempStr}\n- **Humedad ideal:** ${humStr}\n- **Suelo recomendado:** ${cropMatch.soil_type || 'Franco bien drenado'}\n- **Descripción técnica:** ${cropMatch.description || 'Requiere monitoreo de humedad y drenaje adecuado.'}\n- **Calendario de abonado:** ${fertStr}\n- **Fuente certificada:** ${cropMatch.source || 'Certificación MAG / FAO / CENTA'}`;
         }
     }
 
-    // Consultar cultivos del usuario actual si está disponible
+    // 2. Consultar parcelas reales guardadas localmente del usuario
     let userCropsSummary = '';
     try {
         if (typeof AuthObj !== 'undefined' && window.DB) {
@@ -346,32 +404,58 @@ async function generateLocalAgronomicResponse(messages) {
                 const crops = await window.DB.getAllCrops(u);
                 if (crops && crops.length > 0) {
                     const names = crops.slice(0, 5).map(c => `**${c.name}**`).join(', ');
-                    userCropsSummary = `\n\n📌 *Tus parcelas activas detectadas:* ${names}.`;
+                    userCropsSummary = `\n\n📌 *Tus parcelas registradas en este dispositivo:* ${names}.`;
                 }
             }
         }
     } catch (e) {}
 
-    if (normalized.includes('plaga') || normalized.includes('hongo') || normalized.includes('enfermedad') || normalized.includes('gusano')) {
-        return `### 🛡️ Manejo Integrado de Plagas y Enfermedades\n\n1. **Monitoreo temprano:** Inspecciona 10 plantas al azar por sector cada 3 días.\n2. **Control biológico preventivo:** Aplica extracto de **Neem** o *Bacillus thuringiensis* al atardecer para evitar fototoxicidad.\n3. **Prevención de hongos:** Evita el riego por aspersión nocturno y mejora la aireación entre surcos.${userCropsSummary}`;
+    // 3. Buscar coincidencia en la enciclopedia fitosanitaria y agronómica offline
+    const kbMatches = OFFLINE_AGRO_KB.filter(entry =>
+        entry.keywords.some(kw => normalized.includes(kw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))
+    );
+    if (kbMatches.length > 0) {
+        const kbReply = kbMatches.slice(0, 2).map(m => `### ${m.title}\n\n${m.body}`).join('\n\n---\n\n');
+        return cropSection ? `${kbReply}\n\n---\n\n${cropSection}${userCropsSummary}` : `${kbReply}${userCropsSummary}`;
     }
 
-    if (normalized.includes('abono') || normalized.includes('fertiliz') || normalized.includes('nutri') || normalized.includes('npk')) {
-        return `### 🧪 Planificación de Abonado y Nutrición\n\n- **Arraigo inicial (Fósforo - P):** Vital durante los primeros 15–20 días tras la siembra.\n- **Crecimiento foliar (Nitrógeno - N):** Fracciona en 2 aplicaciones para minimizar pérdida por lixiviación.\n- **Floración y llenado (Potasio - K + Boro):** Mejora calibre, dulzura y resistencia al estrés hídrico.\n\nRevisa el apartado **Abonos** dentro de tu parcela para llevar el control exacto.${userCropsSummary}`;
+    if (cropSection) {
+        return `${cropSection}${userCropsSummary}`;
     }
 
-    if (normalized.includes('luna') || normalized.includes('lunar') || normalized.includes('siembra')) {
-        return `### 🌙 Influencia Lunar en tus Cultivos\n\n- **Cuarto Creciente:** Ideal para sembrar hortalizas de hoja y cultivos de crecimiento aéreo (maíz, tomate, frijol).\n- **Luna Llena:** Mayor concentración de savia en copa; recomendada para cosechar frutos y trasplantes.\n- **Cuarto Menguante:** La savia desciende hacia la raíz; momento óptimo para raíces, tubérculos, podas y abonado de fondo.\n\nVisita el **Calendario Lunar** en el menú lateral para ver el mapa astral de tu ubicación.`;
+    if (normalized.includes('plaga') || normalized.includes('hongo') || normalized.includes('enfermedad') || normalized.includes('mancha')) {
+        return `### 🛡️ Guía Offline de Manejo Integrado de Plagas y Enfermedades\n\n1. **Diagnóstico foliar:** Sube una foto clara de la hoja afectada en este chat para que **Edge Vision** segmente clorosis, roya, tizón, necrosis o cenicilla sin usar internet.\n2. **Plagas chupadoras (pulgón, mosca blanca, trips):** Jabón potásico + aceite de Neem en el envés.\n3. **Hongos (roya, oídio, tizón):** Podar hojas afectadas, evitar riego nocturno sobre el follaje y aplicar caldo bordelés o *Trichoderma*.${userCropsSummary}`;
     }
 
-    if (normalized.includes('dron') || normalized.includes('drone')) {
-        return `### 🛸 AgroDrones Autónomos (Plan Esmeralda)\n\nEl nuevo módulo **AgroDrones** está disponible en vista previa (**Próximamente**) para usuarios con **Plan Esmeralda**.\nIncluirá integración programable para **DJI Agras T50/T40**, **DJI Mavic 3 Multispectral**, **XAG P100 Pro** y drones **ArduPilot/PX4 (MAVLink)**.`;
+    if (normalized.includes('abono') || normalized.includes('fertiliz') || normalized.includes('npk') || normalized.includes('compost')) {
+        return `### 🧪 Planificación de Abonado y Nutrición\n\n- **Arraigo inicial (Fósforo - P):** Vital durante los primeros 15–20 días tras la siembra.\n- **Crecimiento foliar (Nitrógeno - N):** Fraccionar en 2–3 dosis para evitar pérdidas por lixiviación.\n- **Floración y llenado (Potasio - K + Boro/Calcio):** Incrementa calidad, peso y resistencia a sequía.${userCropsSummary}`;
     }
 
-    return `### 🌿 Asistente Agronómico Agro IA\n\nPuedo ayudarte con recomendaciones técnicas sobre:\n- **Cultivos específicos** (ej. *"¿Cómo cuidar mi cultivo de maíz o café?"*)\n- **Planes de abonado y NPK**\n- **Control de plagas y hongos**\n- **Calendario lunar agrícola** y **riego**\n\n*(Nota: estás utilizando el motor agronómico local de respuesta instantánea. Si deseas conectar un LLM externo adicional, puedes ingresar tu clave API opcional en ⚙️ Configuración.)*${userCropsSummary}`;
+    if (normalized.includes('luna') || normalized.includes('lunar') || normalized.includes('siembra') || normalized.includes('cosecha') || normalized.includes('poda')) {
+        return `### 🌙 Calendario Lunar Agrícola (Modo Offline)\n\n- **Luna Nueva:** Reposo vegetativo; deshierbe, limpieza y preparación de suelo.\n- **Cuarto Creciente:** Savia en ascenso; siembra de hortalizas de hoja, maíz, tomate y frijol.\n- **Luna Llena:** Máxima concentración de savia en copa; cosecha de frutos y injertos.\n- **Cuarto Menguante:** Savia hacia la raíz; siembra de tubérculos (papa, yuca, zanahoria), podas sanitarias y abonado orgánico de fondo.`;
+    }
+
+    if (normalized.includes('dron') || normalized.includes('drone') || normalized.includes('mavlink') || normalized.includes('kml')) {
+        return `### 🛸 AgroDrones Autónomos (MAVLink & KML)\n\nEn el módulo **AgroDrones** puedes seleccionar tu parcela registrada, ajustar altura, velocidad y solapamiento lateral y exportar misiones reales **\`.waypoints\` (\`QGC WPL 110\`)** para **ArduPilot / PX4** o **\`.kml\`** para **DJI / Google Earth** completamente offline.`;
+    }
+
+    if (normalized.includes('equipo') || normalized.includes('creador') || normalized.includes('quien creo') || normalized.includes('quienes')) {
+        return `### 👥 Equipo Creador de AgroSmart\n\nAgroSmart fue desarrollado por:\n- **Kevin Antonio Castro Araujo** — Integrador Full Stack\n- **Jeremias Neftaly Fuentes Mendez** — Especialista en Infraestructura\n- **Brayan Isaac Carranza Amaya** — Gestor Backend\n- **Omar David Ventura Cruz** — Backend Specialist\n- **Brayan Adaly Campos Martinez** — Frontend Dev\n- **Yensi Elizabeth Valladares Ventura** — Desarrolladora Frontend`;
+    }
+
+    return `### 🌿 Agro IA — Asistente Offline Inteligente\n\nAunque no tengas conexión a internet, puedo responder con precisión sobre:\n- **Cualquier cultivo del catálogo certificado (83 especies):** ej. *"¿Cómo fertilizar café?"*, *"temperatura del tomate"*, *"suelo para zanahoria"*.\n- **Plagas y enfermedades específicas:** roya, tizón, oídio/cenicilla, mildiu, pulgón, mosca blanca, trips, araña roja o gusano cogollero.\n- **Diagnóstico visual offline:** adjunta una foto de una hoja para analizar clorosis, necrosis, roya o cenicilla con mapa de calor.\n- **Riego FAO-56, pH, deficiencias NPK, ESP32 USB, Drones MAVLink y Calendario Lunar.**${userCropsSummary}`;
 }
 
-async function fetchOpenRouterAPI(messages) {
+async function fetchOpenRouterAPI(messages, options = {}) {
+    const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+    if (!isOnline) {
+        const localReply = await generateLocalAgronomicResponse(messages);
+        return {
+            source: 'offline',
+            choices: [{ message: { content: localReply } }]
+        };
+    }
+
     const modelName = getSelectedModelName();
     const dynamicSystemPrompt = SYSTEM_PROMPT + `\n\nIMPORTANTE: Te llamas y te presentas al usuario como la red neuronal: "${modelName}". Debes responder asumiendo esa identidad.`;
 
@@ -380,12 +464,23 @@ async function fetchOpenRouterAPI(messages) {
         : (localStorage.getItem('agrosmart_custom_openrouter_key') || '');
 
     if (activeKey && activeKey.trim() !== '') {
-        const candidateModels = [...new Set([
-            currentModel,
-            'openrouter/free',
-            'nvidia/nemotron-3.5-lightning:free',
-            'openai/gpt-4o-mini'
-        ])];
+        const hasImage = Boolean(options.hasImage);
+        const candidateModels = hasImage
+            ? [...new Set([
+                'openrouter/free',
+                'google/gemma-3-27b-it:free',
+                'mistralai/mistral-small-3.1-24b-instruct:free',
+                'qwen/qwen2.5-vl-32b-instruct:free',
+                'nvidia/nemotron-nano-12b-v2-vl:free',
+                currentModel
+            ])]
+            : [...new Set([
+                currentModel,
+                'openrouter/free',
+                'nvidia/nemotron-3.5-lightning:free',
+                'meta-llama/llama-3.3-70b-instruct:free',
+                'google/gemma-3-12b-it:free'
+            ])];
 
         for (const candidateModel of candidateModels) {
             try {
@@ -410,49 +505,24 @@ async function fetchOpenRouterAPI(messages) {
                 });
 
                 if (response.ok) {
-                    return await response.json();
+                    const data = await response.json();
+                    if (data && Array.isArray(data.choices) && data.choices[0]?.message?.content) {
+                        data.source = 'cloud';
+                        return data;
+                    }
                 }
-                // Si la clave no es válida (401), no seguir reintentando otros modelos
                 if (response.status === 401) break;
             } catch (e) {}
         }
     }
 
-    // Fallback local inteligente sin errores HTTP 401/402 en consola
+    // Fallback offline automático si la nube no estuvo accesible
     const localReply = await generateLocalAgronomicResponse(messages);
     return {
+        source: 'offline',
         choices: [{ message: { content: localReply } }]
     };
 }
-
-window.testOpenRouterKey = async function() {
-    const inputEl = document.getElementById('custom-openrouter-key');
-    const statusEl = document.getElementById('openrouter-test-status');
-    const key = (inputEl?.value || '').trim() || ((typeof CONFIG !== 'undefined' && CONFIG.OPENROUTER_API_KEY) ? CONFIG.OPENROUTER_API_KEY.trim() : '');
-
-    if (!key) {
-        if (statusEl) statusEl.innerHTML = '<span class="text-warning fw-semibold">Ingresa una API Key sk-or-v1-... para probarla.</span>';
-        return;
-    }
-
-    if (statusEl) statusEl.innerHTML = '<span class="text-info">Verificando clave con OpenRouter...</span>';
-    try {
-        const res = await fetch('https://openrouter.ai/api/v1/key', {
-            headers: { 'Authorization': `Bearer ${key}` }
-        });
-        if (res.ok) {
-            const info = await res.json();
-            const label = info?.data?.label || 'Activa';
-            localStorage.setItem('agrosmart_custom_openrouter_key', key);
-            openRouterKey = key;
-            if (statusEl) statusEl.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Clave válida (${label}). Lista para Agro IA y Jarvis.</span>`;
-        } else {
-            if (statusEl) statusEl.innerHTML = '<span class="text-danger fw-semibold">Clave inválida o expirada. Obtén una nueva en openrouter.ai/keys.</span>';
-        }
-    } catch (e) {
-        if (statusEl) statusEl.innerHTML = '<span class="text-danger fw-semibold">Sin conexión para verificar la clave.</span>';
-    }
-};
 
 function openSettingsModal() {
     const modal = new bootstrap.Modal(document.getElementById('settingsModal'));
@@ -475,18 +545,11 @@ function updateAllAIBubbles() {
 window.saveSettings = function() {
     const newModel = document.getElementById('model-select').value;
     const jarvisVoice = document.getElementById('jarvis-voice-select').value;
-    const customKeyInput = document.getElementById('custom-openrouter-key');
     
     currentModel = newModel;
     
     localStorage.setItem('agrosmart_ai_model', currentModel);
     localStorage.setItem('jarvis_model', currentModel);
-    if (customKeyInput) {
-        const cleanKey = customKeyInput.value.trim();
-        if (cleanKey) localStorage.setItem('agrosmart_custom_openrouter_key', cleanKey);
-        else localStorage.removeItem('agrosmart_custom_openrouter_key');
-        openRouterKey = cleanKey;
-    }
     if (jarvisVoice !== undefined) {
         localStorage.setItem('jarvis_voice_index', jarvisVoice);
         // Actualizar la voz en vivo si Jarvis está instanciado
@@ -515,8 +578,9 @@ function formatEdgeVisionMarkdown(report) {
     const m = report.metrics || {};
     return [
         `### Diagnóstico Espectral Local: **${report.diagnosis}**`,
-        `- **Severidad:** \`${String(report.severity || 'media').toUpperCase()}\` · **Confianza:** ${report.confidence}%`,
-        `- **Tejido Sano:** ${m.healthyPct}% | **Clorosis (Amarillamiento):** ${m.chlorosisPct}% | **Necrosis (Tejido dañado):** ${m.necrosisPct}%`,
+        `- **Agente / Causa Probable:** ${report.probableAgent || 'Evaluación fisiológica'}`,
+        `- **Severidad:** \`${String(report.severity || 'warning').toUpperCase()}\` · **Confianza:** ${report.confidence}%`,
+        `- **Tejido Sano:** ${m.healthyPct}% | **Clorosis:** ${m.chlorosisPct}% | **Necrosis / Roya:** ${m.necrosisPct}% | **Cenicilla / Blanquecino:** ${m.mildewPct ?? 0}%`,
         `- **Índices Espectrales:** ExG = \`${m.avgExg}\` | NGRDI = \`${m.avgNgrdi}\``,
         `\n**Recomendación Agronómica Inmediata:** ${report.recommendation}`
     ].join('\n');

@@ -69,26 +69,49 @@ test('AgroDroneMission generates lawnmower waypoints and exports valid MAVLink &
     assert.ok(kml.includes('<LineString>'));
 });
 
-test('AgroEdgeVision spectral classifier detects healthy foliage vs chlorosis/necrosis', () => {
+test('AgroEdgeVision spectral classifier detects healthy foliage vs rust, necrosis, mildew, and mixed stress', () => {
     const healthyStats = AgroEdgeVision.classifySpectralStats({
         healthyPct: 86,
         chlorosisPct: 10,
         necrosisPct: 4,
+        mildewPct: 0,
         avgExg: 42,
         avgNgrdi: 0.25
     });
     assert.equal(healthyStats.severity, 'healthy');
     assert.ok(healthyStats.confidence >= 68);
 
-    const stressedStats = AgroEdgeVision.classifySpectralStats({
-        healthyPct: 22,
-        chlorosisPct: 50,
-        necrosisPct: 28,
-        avgExg: 4,
+    const rustStats = AgroEdgeVision.classifySpectralStats({
+        healthyPct: 35,
+        chlorosisPct: 25,
+        necrosisPct: 40,
+        rustRatio: 0.65,
+        avgExg: 5,
         avgNgrdi: -0.15
     });
-    assert.equal(stressedStats.severity, 'critical');
-    assert.ok(stressedStats.metrics.necrosisPct >= 14);
+    assert.equal(rustStats.severity, 'critical');
+    assert.ok(rustStats.diagnosis.includes('Roya'));
+
+    const lowHealthyMixedStats = AgroEdgeVision.classifySpectralStats({
+        healthyPct: 42,
+        chlorosisPct: 12,
+        necrosisPct: 8,
+        mildewPct: 6,
+        avgExg: 14,
+        avgNgrdi: 0.04
+    });
+    assert.notEqual(lowHealthyMixedStats.severity, 'healthy', 'Degraded foliage below 65% healthy must never classify as healthy');
+
+    const mildewStats = AgroEdgeVision.classifySpectralStats({
+        healthyPct: 55,
+        chlorosisPct: 10,
+        necrosisPct: 3,
+        mildewPct: 32,
+        avgExg: 12,
+        avgNgrdi: 0.05
+    });
+    assert.equal(mildewStats.severity, 'critical');
+    assert.ok(mildewStats.diagnosis.includes('Oídio'));
 });
 
 test('AgroTraceability computes ROI, SHA-256 passport hash, and deterministic SVG QR', async () => {
