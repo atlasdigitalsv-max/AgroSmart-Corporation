@@ -1177,14 +1177,12 @@ class Database {
     async getGlobalNews() {
         this._autoCleanupGlobalNews();
         const db = this.getLocalDB();
-        let news = (db.global_news || []).sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-        // Ensure the pinned news is always first
-        const pinnedIndex = news.findIndex(n => n.title === "Alerta Global: El Super Niño acelera la crisis hídrica");
-        if (pinnedIndex > 0) {
-            const pinnedItem = news.splice(pinnedIndex, 1)[0];
-            news.unshift(pinnedItem);
-        }
-        return news;
+        const isPinnedItem = (n) => Boolean(n && (n.is_pinned || n.title === "Alerta Global: El Super Niño acelera la crisis hídrica"));
+        const pinned = (db.global_news || []).filter(isPinnedItem);
+        const regular = (db.global_news || [])
+            .filter(n => !isPinnedItem(n))
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        return [...pinned, ...regular];
     }
 
     _autoCleanupGlobalNews() {
@@ -1194,10 +1192,11 @@ class Database {
         const now = new Date();
         const originalLength = db.global_news.length;
         
-        // Remove news older than 7 days
+        // Preservar siempre la noticia fijada histórica y noticias vigentes (hasta 14 días)
         db.global_news = db.global_news.filter(n => {
+            if (n.is_pinned || n.title === "Alerta Global: El Super Niño acelera la crisis hídrica") return true;
             const diffDays = (now - new Date(n.created_at)) / (1000 * 60 * 60 * 24);
-            return diffDays <= 7;
+            return diffDays <= 14;
         });
 
         if (db.global_news.length !== originalLength) {
@@ -1205,8 +1204,8 @@ class Database {
         }
     }
 
-    async fetchAndGenerateGlobalNews() {
-        const NEWS_VERSION = 'v4_visual_verified';
+    async fetchAndGenerateGlobalNews(forceRefresh = false) {
+        const NEWS_VERSION = 'v6_live_agro_today';
         const isOutdatedVersion = localStorage.getItem('agrosmart_news_version') !== NEWS_VERSION;
 
         if (isOutdatedVersion) {
@@ -1217,209 +1216,222 @@ class Database {
         }
 
         this._autoCleanupGlobalNews();
-        const news = await this.getGlobalNews();
-        let shouldFetch = false;
+        const dbInit = this.getLocalDB();
+        if (!dbInit.global_news) dbInit.global_news = [];
 
-        if (news.length < 10) {
-            shouldFetch = true;
-        } else {
-            const lastNews = new Date(news[0].created_at);
-            const now = new Date();
-            const hoursDiff = (now - lastNews) / (1000 * 60 * 60);
-            if (hoursDiff > 8) shouldFetch = true; // Actualiza cada 8 horas
+        // 1. Asegurar SIEMPRE la noticia fundamental fijada con su fecha oficial real (OMM: 4 de julio de 2023)
+        const pinnedTitle = "Alerta Global: El Super Niño acelera la crisis hídrica";
+        const pinnedOfficialDate = "2023-07-04T12:00:00Z";
+        const existingPinnedIdx = dbInit.global_news.findIndex(n => n.title === pinnedTitle);
+        const pinnedEntry = {
+            id: existingPinnedIdx >= 0 ? dbInit.global_news[existingPinnedIdx].id : 20230704,
+            title: pinnedTitle,
+            content: "Declaratoria oficial OMM/ONU (4 de julio de 2023 — intensificación Super Niño 2023-2024): el calentamiento anómalo del Pacífico tropical acelera sequías y estrés hídrico en América Latina, afectando rendimientos de café, maíz y frijol. Base fundamental de monitoreo preventivo en AgroSmart.",
+            image_url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSm844GTzwU18BHM8MbdR6i5y7SSo-v2Q63AuKs3xKoMisYJrU4rOXTqSc&s=10",
+            source: "OMM / WMO & ONU Clima (Declaratoria Oficial 2023)",
+            source_url: "https://wmo.int/es",
+            severity: "critical",
+            is_pinned: true,
+            created_at: pinnedOfficialDate
+        };
+        if (existingPinnedIdx === -1) dbInit.global_news.unshift(pinnedEntry);
+        else dbInit.global_news[existingPinnedIdx] = { ...dbInit.global_news[existingPinnedIdx], ...pinnedEntry };
+        this.saveLocalDB(dbInit);
+
+        // 2. Sincronizar noticias reales más recientes cada 2 minutos (o cuando se fuerce actualización)
+        const lastSyncTs = Number(localStorage.getItem('agrosmart_news_last_sync') || 0);
+        const minsSinceSync = (Date.now() - lastSyncTs) / 60000;
+        if (!forceRefresh && dbInit.global_news.length >= 8 && minsSinceSync < 2) {
+            return;
         }
 
-        if (shouldFetch) {
-            const db = this.getLocalDB();
-            if (!db.global_news) db.global_news = [];
+        const db = this.getLocalDB();
+        const uniquePhotos = [
+            "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=800&q=80"
+        ];
 
-            const nowMs = Date.now();
-            const verifiedAgroClimateNews = [
+        const usedImages = new Set(db.global_news.map(n => n.image_url).filter(Boolean));
+        const existingTitles = new Set(db.global_news.map(n => (n.title || '').trim().toLowerCase()));
+
+        const pickUniquePhoto = (preferredUrl, fallbackIdx) => {
+            if (preferredUrl && preferredUrl.startsWith('http') && !usedImages.has(preferredUrl)) {
+                usedImages.add(preferredUrl);
+                return preferredUrl;
+            }
+            for (let i = 0; i < uniquePhotos.length; i++) {
+                const candidate = uniquePhotos[(fallbackIdx + i) % uniquePhotos.length];
+                if (!usedImages.has(candidate)) {
+                    usedImages.add(candidate);
+                    return candidate;
+                }
+            }
+            return uniquePhotos[fallbackIdx % uniquePhotos.length];
+        };
+
+        const stripHtml = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const isAgroOrClimateRelevant = (title, desc) => {
+            const txt = `${title} ${desc}`.toLowerCase();
+            if (/religios|jueza|tribunal|elecciones|fútbol|farandula|espectáculo/i.test(txt)) return false;
+            return /agric|agron|cultiv|cosech|campo|riego|sequ[ií]a|lluvia|clima|suelo|plaga|fertiliz|abono|ma[ií]z|caf[eé]|trigo|frijol|ca[ñn]a|fao|omm|el ni[ñn]o|h[ií]dric|ganader|hect[aá]rea/i.test(txt);
+        };
+
+        if (typeof navigator === 'undefined' || navigator.onLine) {
+            const liveFeeds = [
                 {
-                    title: "Alerta Global: El Super Niño acelera la crisis hídrica",
-                    content: "Los patrones climáticos actuales muestran un fortalecimiento anómalo de las temperaturas oceánicas, catalogado como 'El Super Niño'. Se espera que las sequías se intensifiquen en América Latina durante los próximos meses, afectando gravemente los rendimientos de café y maíz. Se urge a las autoridades a implementar protocolos de emergencia hídrica.",
-                    image_url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSm844GTzwU18BHM8MbdR6i5y7SSo-v2Q63AuKs3xKoMisYJrU4rOXTqSc&s=10",
-                    source: "OMM / WMO & ONU Clima",
-                    source_url: "https://wmo.int/es",
-                    severity: "critical",
-                    hoursAgo: 1
+                    label: "Agro & Agronomía en Vivo",
+                    portal: "https://www.fao.org/newsroom/es",
+                    rss: "https://news.google.com/rss/search?q=(agricultura+OR+agronomia+OR+cultivos+OR+cosecha+OR+plagas)+when:2d&hl=es-419&gl=SV&ceid=SV:es-419",
+                    severity: "normal"
                 },
+                {
+                    label: "Clima Agrícola & Sequías Hoy",
+                    portal: "https://wmo.int/es",
+                    rss: "https://news.google.com/rss/search?q=(clima+agricola+OR+sequia+cultivos+OR+riego+OR+FAO+OR+IICA)+when:3d&hl=es-419&gl=US&ceid=US:es-419",
+                    severity: "warning"
+                },
+                {
+                    label: "ONU Clima",
+                    portal: "https://news.un.org/es/news/topic/climate-change",
+                    rss: "https://news.un.org/feed/subscribe/es/news/topic/climate-change/feed/rss.xml",
+                    severity: "warning"
+                }
+            ];
+
+            await Promise.all(liveFeeds.map(async (feed, feedIdx) => {
+                try {
+                    const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.rss)}`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const items = Array.isArray(data?.items) ? data.items : [];
+                    items.forEach((item, idx) => {
+                        const cleanTitle = stripHtml(item.title);
+                        const rawDesc = stripHtml(item.description || item.content);
+                        const normTitle = cleanTitle.toLowerCase();
+                        if (!cleanTitle || existingTitles.has(normTitle)) return;
+                        if (!isAgroOrClimateRelevant(cleanTitle, rawDesc)) return;
+
+                        const parsedDate = item.pubDate ? new Date(item.pubDate.replace(' ', 'T') + (item.pubDate.includes('Z') ? '' : 'Z')) : new Date();
+                        const isoDate = Number.isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
+                        const summary = rawDesc.length > 260 ? rawDesc.slice(0, 257) + '...' : (rawDesc || `Noticia reciente sobre agricultura y clima (${feed.label}).`);
+                        const thumb = (item.thumbnail && !item.thumbnail.includes('pixel')) ? item.thumbnail : (item.enclosure?.link || '');
+
+                        existingTitles.add(normTitle);
+                        db.global_news.push({
+                            id: Date.now() + feedIdx * 100 + idx,
+                            title: cleanTitle,
+                            content: summary,
+                            image_url: pickUniquePhoto(thumb, feedIdx * 5 + idx),
+                            source: item.author ? `${feed.label} · ${stripHtml(item.author)}` : feed.label,
+                            source_url: item.link || feed.portal,
+                            severity: /sequ[ií]a|alerta|niño|extremo|hambre|crisis|plaga/i.test(cleanTitle) ? 'warning' : feed.severity,
+                            is_pinned: false,
+                            created_at: isoDate
+                        });
+                    });
+                } catch (e) {}
+            }));
+        }
+
+        // Respaldo mínimo si no hubo red o feeds devolvieron menos artículos
+        if (db.global_news.length < 7) {
+            const nowMs = Date.now();
+            const fallbackAgroClimateNews = [
                 {
                     title: "FAO: Sistemas de alerta temprana protegen cosechas de maíz y frijol ante sequías",
                     content: "La Organización de las Naciones Unidas para la Alimentación y la Agricultura destaca que combinar pronósticos agroclimáticos locales con siembras escalonadas reduce hasta en 40% las pérdidas en pequeños productores.",
-                    image_url: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[0],
                     source: "FAO Sala de Prensa",
                     source_url: "https://www.fao.org/newsroom/es",
                     severity: "warning",
-                    hoursAgo: 2
+                    hoursAgo: 1
                 },
                 {
                     title: "NASA Earth Observatory: Monitoreo satelital NDVI detecta estrés hídrico temprano",
                     content: "Nuevos datos satelitales de vegetación y humedad superficial del suelo permiten anticipar déficits hídricos en zonas agrícolas hasta 3 semanas antes de que aparezcan daños visibles en el follaje.",
-                    image_url: "https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[1],
                     source: "NASA Earth Observatory",
                     source_url: "https://earthobservatory.nasa.gov/topic/agriculture",
                     severity: "normal",
-                    hoursAgo: 3
+                    hoursAgo: 2
                 },
                 {
                     title: "OMM advierte temperaturas récord y lluvias irregulares para el próximo ciclo agrícola",
                     content: "La Organización Meteorológica Mundial recomienda a cooperativas y fincas ajustar calendarios de fertilización y priorizar variedades de ciclo corto ante la alta variabilidad térmica.",
-                    image_url: "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[2],
                     source: "OMM / WMO",
                     source_url: "https://wmo.int/es",
                     severity: "warning",
-                    hoursAgo: 4
+                    hoursAgo: 3
                 },
                 {
                     title: "IICA impulsa agricultura digital y bioinsumos para suelos degradados en las Américas",
                     content: "El Instituto Interamericano de Cooperación para la Agricultura promueve el uso de abonos orgánicos enriquecidos y agricultura de conservación para recuperar materia orgánica y retener humedad en el suelo.",
-                    image_url: "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[3],
                     source: "IICA Noticias",
                     source_url: "https://iica.int/es",
                     severity: "normal",
-                    hoursAgo: 5
+                    hoursAgo: 4
                 },
                 {
                     title: "CGIAR libera nuevas líneas de maíz y sorgo tolerantes al calor extremo",
                     content: "Investigaciones agrícolas internacionales confirman rendimientos estables bajo temperaturas superiores a 35°C gracias al mejoramiento genético participativo y manejo integrado de parcelas.",
-                    image_url: "https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[4],
                     source: "CGIAR Agricultura & Clima",
                     source_url: "https://www.cgiar.org",
                     severity: "normal",
-                    hoursAgo: 6
+                    hoursAgo: 5
                 },
                 {
                     title: "ONU Clima: El 70% del agua dulce se destina al agro y urge tecnificar el riego",
                     content: "Naciones Unidas subraya que la transición hacia riego por goteo programado y sensores de humedad permite ahorrar hasta 45% de agua sin reducir la productividad de hortalizas y frutales.",
-                    image_url: "https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=800&q=80",
+                    image_url: uniquePhotos[5],
                     source: "ONU Noticias (Clima)",
                     source_url: "https://news.un.org/es/news/topic/climate-change",
                     severity: "warning",
-                    hoursAgo: 7
-                },
-                {
-                    title: "Drones multiespectrales en el campo reducen hasta 35% el uso de agroquímicos",
-                    content: "La pulverización localizada guiada por mapas de prescripción evita aplicaciones innecesarias en zonas sanas del cultivo, disminuyendo costos operativos y protegiendo polinizadores.",
-                    image_url: "img/drone_agras.jpg",
-                    source: "AgroSmart Field Tech",
-                    source_url: "https://www.fao.org/newsroom/es",
-                    severity: "normal",
-                    hoursAgo: 8
-                },
-                {
-                    title: "Manejo de semilleros y cafetales frente a ondas de calor y brotes de roya",
-                    content: "Especialistas de IICA y centros cafetaleros recomiendan mantener sombra regulada entre 35% y 45% y monitorear humedad relativa tras lluvias intensas para frenar esporulación de hongos.",
-                    image_url: "https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=800&q=80",
-                    source: "IICA & FAO Agro",
-                    source_url: "https://iica.int/es",
-                    severity: "normal",
-                    hoursAgo: 9
-                },
-                {
-                    title: "Cosechas hortícolas resilientes ante variaciones climáticas estacionales",
-                    content: "Productores diversificados refuerzan nutrición potásica y cosechas escalonadas para asegurar calidad comercial y oferta estable en mercados locales.",
-                    image_url: "https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=800&q=80",
-                    source: "FAO Seguridad Alimentaria",
-                    source_url: "https://www.fao.org/newsroom/es",
-                    severity: "normal",
-                    hoursAgo: 10
-                },
-                {
-                    title: "Agricultura protegida e invernaderos adaptados a lluvias torrenciales",
-                    content: "Productores hortícolas implementan drenajes perimetrales, acolchados plásticos y mallas antiáfidos para proteger tomate y chile dulce ante eventos de precipitación extrema.",
-                    image_url: "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=800&q=80",
-                    source: "FAO Horticultura",
-                    source_url: "https://www.fao.org/newsroom/es",
-                    severity: "normal",
-                    hoursAgo: 11
-                },
-                {
-                    title: "Mapeo aéreo de precisión identifica zonas de encharcamiento antes de la siembra",
-                    content: "El levantamiento topográfico y multiespectral previo al establecimiento de cultivos permite corregir pendientes y evitar pérdidas de raíz por asfixia radicular en temporada lluviosa.",
-                    image_url: "img/drone_multispectral.jpg",
-                    source: "NASA & AgroDrones",
-                    source_url: "https://earthobservatory.nasa.gov/topic/agriculture",
-                    severity: "normal",
-                    hoursAgo: 12
-                },
-                {
-                    title: "Suelos vivos: rotación de cultivos mejora estructura y frena la erosión",
-                    content: "Ensayos de campo de CGIAR muestran que alternar cereales con leguminosas fija nitrógeno natural y reduce la necesidad de fertilizantes sintéticos en la siguiente siembra.",
-                    image_url: "https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=800&q=80",
-                    source: "ONU & CGIAR Suelos",
-                    source_url: "https://www.cgiar.org",
-                    severity: "normal",
-                    hoursAgo: 13
-                },
-                {
-                    title: "Análisis agrometeorológico: transición seca-húmeda y estrés térmico en parcelas",
-                    content: "Boletines de la OMM destacan el contraste entre áreas con déficit hídrico y parcelas irrigadas, recomendando monitoreo semanal de humedad del suelo.",
-                    image_url: "https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=800&q=80",
-                    source: "OMM Agrometeorología",
-                    source_url: "https://wmo.int/es",
-                    severity: "warning",
-                    hoursAgo: 14
-                },
-                {
-                    title: "Tormentas convectivas y prevención de daños por viento en cultivos altos",
-                    content: "Servicios meteorológicos aconsejan revisar tutores, drenajes y cortinas rompevientos ante sistemas convectivos vespertinos intensos.",
-                    image_url: "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=800&q=80",
-                    source: "OMM / ONU Clima",
-                    source_url: "https://news.un.org/es/news/topic/climate-change",
-                    severity: "warning",
-                    hoursAgo: 15
-                },
-                {
-                    title: "Control biológico de plagas mediante salud foliar y enemigos naturales",
-                    content: "Estudios de CGIAR destacan que mantener follaje equilibrado y corredores florales incrementa la presencia de insectos benéficos, reduciendo el uso de insecticidas.",
-                    image_url: "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=800&q=80",
-                    source: "CGIAR Agroecología",
-                    source_url: "https://www.cgiar.org",
-                    severity: "normal",
-                    hoursAgo: 16
+                    hoursAgo: 6
                 }
             ];
 
-            const existingTitles = db.global_news.map(n => n.title);
-            let newItemsAdded = 0;
-
-            verifiedAgroClimateNews.forEach((item, idx) => {
-                const existingIdx = existingTitles.indexOf(item.title);
-                const createdAt = item.title === "Alerta Global: El Super Niño acelera la crisis hídrica"
-                    ? new Date(nowMs - 3600000).toISOString()
-                    : new Date(nowMs - item.hoursAgo * 3600000).toISOString();
-
-                if (existingIdx === -1) {
+            fallbackAgroClimateNews.forEach((item, idx) => {
+                if (!existingTitles.has(item.title.toLowerCase())) {
+                    existingTitles.add(item.title.toLowerCase());
                     db.global_news.push({
-                        id: nowMs + idx + Math.random(),
+                        id: nowMs + idx + 1,
                         title: item.title,
                         content: item.content,
-                        image_url: item.image_url,
+                        image_url: pickUniquePhoto(item.image_url, idx),
                         source: item.source,
                         source_url: item.source_url,
                         severity: item.severity,
-                        created_at: createdAt
+                        is_pinned: false,
+                        created_at: new Date(nowMs - item.hoursAgo * 3600000).toISOString()
                     });
-                    newItemsAdded++;
-                } else {
-                    db.global_news[existingIdx] = {
-                        ...db.global_news[existingIdx],
-                        content: item.content,
-                        image_url: item.image_url,
-                        source: item.source,
-                        source_url: item.source_url,
-                        severity: item.severity
-                    };
-                    newItemsAdded++;
                 }
             });
-
-            if (newItemsAdded > 0) {
-                db.global_news.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-                this.saveLocalDB(db);
-            }
         }
+
+        // Conservar fijada + las 16 noticias más recientes
+        const pinnedItems = db.global_news.filter(n => n.is_pinned || n.title === pinnedTitle);
+        const recentItems = db.global_news
+            .filter(n => !(n.is_pinned || n.title === pinnedTitle))
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+            .slice(0, 16);
+        db.global_news = [...pinnedItems, ...recentItems];
+
+        this.saveLocalDB(db);
+        localStorage.setItem('agrosmart_news_last_sync', String(Date.now()));
     }
 
     // --- Post Comments ---

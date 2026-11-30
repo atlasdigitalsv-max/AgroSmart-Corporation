@@ -422,8 +422,8 @@
                 <div class="map-workspace-container">
                     <!-- Botones de Zoom -->
                     <div class="map-hud-zoom animate-slide-up">
-                        <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5);" title="Acercar"><i class="bi bi-plus"></i></button>
-                        <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5);" title="Alejar"><i class="bi bi-dash"></i></button>
+                        <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineMoonMap) window.offlineMoonMap.zoomIn();" title="Acercar"><i class="bi bi-plus"></i></button>
+                        <button class="zoom-btn-circle" type="button" onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineMoonMap) window.offlineMoonMap.zoomOut();" title="Alejar"><i class="bi bi-dash"></i></button>
                     </div>
 
                     <!-- Globo 3D -->
@@ -487,6 +487,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/config.js"></script>
     <script src="js/database.js"></script>
+    <script src="js/offline-map.js"></script>
     <script src="js/layout.js"></script>
     
     <script>
@@ -524,6 +525,44 @@
         }
 
         async function initCesium() {
+            const mountOfflineMoonMap = () => {
+                if (!window.AgroOfflineMap) return;
+                let savedGps = null;
+                try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                const cLat = savedGps?.lat ?? 13.6929;
+                const cLng = savedGps?.lng ?? -89.2182;
+
+                window.offlineMoonMap = window.AgroOfflineMap.create('#moon-map', {
+                    mode: 'point',
+                    centerLat: cLat,
+                    centerLng: cLng,
+                    initialPxPerDeg: 45,
+                    initialPoints: savedGps ? [savedGps] : [],
+                    userGps: savedGps,
+                    onSelect: (coord) => {
+                        selectedCoords = { lat: Number(coord.lat), lng: Number(coord.lng) };
+                        const coordsEl = document.getElementById('coords-display');
+                        if (coordsEl) coordsEl.innerText = `${selectedCoords.lat.toFixed(4)}, ${selectedCoords.lng.toFixed(4)}`;
+                        const btnAnalyze = document.getElementById('btn-analyze');
+                        if (btnAnalyze) btnAnalyze.disabled = false;
+                    }
+                });
+                if (savedGps) {
+                    selectedCoords = { ...savedGps };
+                    const coordsEl = document.getElementById('coords-display');
+                    if (coordsEl) coordsEl.innerText = `${savedGps.lat.toFixed(4)}, ${savedGps.lng.toFixed(4)}`;
+                    const btnAnalyze = document.getElementById('btn-analyze');
+                    if (btnAnalyze) btnAnalyze.disabled = false;
+                }
+                const syncBadge = document.getElementById('sync-status');
+                if (syncBadge) syncBadge.innerText = 'Modo Cartográfico Offline';
+            };
+
+            if (!navigator.onLine || typeof Cesium === 'undefined') {
+                mountOfflineMoonMap();
+                return;
+            }
+
             try {
                 if (typeof Cesium !== 'undefined') {
                     Cesium.Ion.defaultAccessToken = null;
@@ -597,39 +636,53 @@
                     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
                 }
             } catch (err) {
-                const mapContainer = document.getElementById('moon-map');
-                if (mapContainer) {
-                    mapContainer.innerHTML = '<div class="alert alert-warning m-4">Globo astral 3D simplificado por conectividad.</div>';
-                }
+                mountOfflineMoonMap();
             }
         }
 
         window.geolocateMe = function() {
-            if (navigator.geolocation && window.viewer) {
-                navigator.geolocation.getCurrentPosition(pos => {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
+            const applyMoonGps = (lat, lng) => {
+                try { localStorage.setItem('agrosmart_last_gps', JSON.stringify({ lat, lng })); } catch (e) {}
+                selectedCoords = { lat, lng };
+                const coordsEl = document.getElementById('coords-display');
+                if (coordsEl) coordsEl.innerText = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                const btnAnalyze = document.getElementById('btn-analyze');
+                if (btnAnalyze) btnAnalyze.disabled = false;
+
+                if (window.viewer && typeof Cesium !== 'undefined') {
                     viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lng, lat, 3000.0) });
-                    
-                    selectedCoords = { lat, lng };
-                    const coordsEl = document.getElementById('coords-display');
-                    if (coordsEl) coordsEl.innerText = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-                    const btnAnalyze = document.getElementById('btn-analyze');
-                    if (btnAnalyze) btnAnalyze.disabled = false;
-                    
                     const cartesian = Cesium.Cartesian3.fromDegrees(lng, lat);
-                    if (marker) {
-                        marker.position = cartesian;
-                    } else {
+                    if (marker) marker.position = cartesian;
+                    else {
                         marker = viewer.entities.add({
                             position: cartesian,
                             point: { pixelSize: 14, color: Cesium.Color.YELLOW, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
                         });
                     }
-                    if (window.Swal) {
-                        Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Ubicación detectada', showConfirmButton: false, timer: 2000});
-                    }
-                }, () => {}, { timeout: 10000 });
+                } else if (window.offlineMoonMap) {
+                    window.offlineMoonMap.setUserLocation(lat, lng, true);
+                }
+
+                if (window.Swal) {
+                    Swal.fire({toast: true, position: 'top-end', icon: 'success', title: 'Ubicación detectada en mapa lunar', showConfirmButton: false, timer: 2000});
+                }
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => applyMoonGps(pos.coords.latitude, pos.coords.longitude),
+                    () => {
+                        let savedGps = null;
+                        try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                        if (savedGps && typeof savedGps.lat === 'number') {
+                            applyMoonGps(savedGps.lat, savedGps.lng);
+                        } else if (window.offlineMoonMap) {
+                            const st = window.offlineMoonMap.getState();
+                            applyMoonGps(st.centerLat, st.centerLng);
+                        }
+                    },
+                    { enableHighAccuracy: false, timeout: 6000 }
+                );
             }
         };
 
@@ -643,56 +696,62 @@
                 if (query.length < 2) return;
                 
                 moonSearchBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span>';
+                const renderPlacesList = (places) => {
+                    moonSearchResults.innerHTML = '';
+                    if (!places || places.length === 0) {
+                        moonSearchResults.innerHTML = '<div class="suggestion-item text-muted">No se encontraron resultados</div>';
+                        moonSearchResults.style.display = 'block';
+                        return;
+                    }
+                    places.slice(0, 5).forEach(place => {
+                        const div = document.createElement('div');
+                        div.className = 'suggestion-item';
+                        const label = place.display_name || place.name;
+                        const lat = parseFloat(place.lat);
+                        const lon = parseFloat(place.lon !== undefined ? place.lon : place.lng);
+                        div.textContent = label;
+                        div.onclick = () => {
+                            if (window.viewer) {
+                                window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lon, lat, 10000.0) });
+                            } else if (window.offlineMoonMap) {
+                                window.offlineMoonMap.setPoint(lat, lon);
+                                window.offlineMoonMap.flyTo(lat, lon, 15000);
+                            }
+
+                            selectedCoords = { lat, lng: lon };
+                            const coordsEl = document.getElementById('coords-display');
+                            if (coordsEl) coordsEl.innerText = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                            const btnAnalyze = document.getElementById('btn-analyze');
+                            if (btnAnalyze) btnAnalyze.disabled = false;
+
+                            if (window.viewer) {
+                                const cartesian = Cesium.Cartesian3.fromDegrees(lon, lat);
+                                if (marker) marker.position = cartesian;
+                                else {
+                                    marker = viewer.entities.add({
+                                        position: cartesian,
+                                        point: { pixelSize: 14, color: Cesium.Color.YELLOW, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
+                                    });
+                                }
+                            }
+
+                            moonSearchResults.style.display = 'none';
+                            moonSearchInput.value = label.split(',')[0];
+                        };
+                        moonSearchResults.appendChild(div);
+                    });
+                    moonSearchResults.style.display = 'block';
+                };
+
                 try {
+                    if (!navigator.onLine) throw new Error('Offline');
                     const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`);
                     if (!response.ok) throw new Error('Network error');
                     const data = await response.json();
-                    
-                    moonSearchResults.innerHTML = '';
-                    if (data.length === 0) {
-                        moonSearchResults.innerHTML = '<div class="suggestion-item text-muted">No se encontraron resultados</div>';
-                        moonSearchResults.style.display = 'block';
-                    } else {
-                        data.slice(0, 5).forEach(place => {
-                            const div = document.createElement('div');
-                            div.className = 'suggestion-item';
-                            div.textContent = place.display_name;
-                            div.onclick = () => {
-                                const lat = parseFloat(place.lat);
-                                const lon = parseFloat(place.lon);
-                                
-                                if (window.viewer) {
-                                    window.viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lon, lat, 10000.0) });
-                                }
-                                
-                                selectedCoords = { lat, lng: lon };
-                                const coordsEl = document.getElementById('coords-display');
-                                if (coordsEl) coordsEl.innerText = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-                                const btnAnalyze = document.getElementById('btn-analyze');
-                                if (btnAnalyze) btnAnalyze.disabled = false;
-
-                                if (window.viewer) {
-                                    const cartesian = Cesium.Cartesian3.fromDegrees(lon, lat);
-                                    if (marker) {
-                                        marker.position = cartesian;
-                                    } else {
-                                        marker = viewer.entities.add({
-                                            position: cartesian,
-                                            point: { pixelSize: 14, color: Cesium.Color.YELLOW, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
-                                        });
-                                    }
-                                }
-                                
-                                moonSearchResults.style.display = 'none';
-                                moonSearchInput.value = place.display_name.split(',')[0];
-                            };
-                            moonSearchResults.appendChild(div);
-                        });
-                        moonSearchResults.style.display = 'block';
-                    }
+                    renderPlacesList(data);
                 } catch (e) {
-                     moonSearchResults.innerHTML = '<div class="suggestion-item text-danger">Error buscando ubicación</div>';
-                     moonSearchResults.style.display = 'block';
+                    const localHits = window.AgroOfflineMap ? window.AgroOfflineMap.searchPlaces(query) : [];
+                    renderPlacesList(localHits);
                 }
                 moonSearchBtn.innerHTML = '<i class="bi bi-search"></i>';
             };
@@ -718,6 +777,38 @@
             "Waning Crescent": ["Luna Menguante", "🌘", "Momento ideal para la preparación del terreno, compostaje y eliminación de malezas resistentes."]
         };
 
+        function computeOfflineMoonAstronomy(dateStr) {
+            const target = new Date((dateStr || new Date().toISOString().slice(0, 10)) + 'T12:00:00Z');
+            const synodicMonth = 29.530588853;
+            const refNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+            const daysSince = (target.getTime() - refNewMoon) / 86400000;
+            const phaseFraction = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth / synodicMonth;
+            const illum = Math.round(((1 - Math.cos(phaseFraction * 2 * Math.PI)) / 2) * 100);
+
+            let englishPhase = 'New Moon';
+            if (phaseFraction < 0.0625 || phaseFraction >= 0.9375) englishPhase = 'New Moon';
+            else if (phaseFraction < 0.1875) englishPhase = 'Waxing Crescent';
+            else if (phaseFraction < 0.3125) englishPhase = 'First Quarter';
+            else if (phaseFraction < 0.4375) englishPhase = 'Waxing Gibbous';
+            else if (phaseFraction < 0.5625) englishPhase = 'Full Moon';
+            else if (phaseFraction < 0.6875) englishPhase = 'Waning Gibbous';
+            else if (phaseFraction < 0.8125) englishPhase = 'Last Quarter';
+            else englishPhase = 'Waning Crescent';
+
+            const moonHourShift = Math.round(phaseFraction * 24) % 24;
+            const riseH = (6 + moonHourShift) % 24;
+            const setH = (18 + moonHourShift) % 24;
+            const fmt12 = (h) => `${String(h % 12 || 12).padStart(2, '0')}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+            return {
+                moon_phase: englishPhase,
+                moon_illumination: illum,
+                sunrise: '05:54 AM',
+                sunset: '06:06 PM',
+                moonrise: fmt12(riseH),
+                moonset: fmt12(setH)
+            };
+        }
+
         const form = document.getElementById('moon-form');
         if (form) {
             form.addEventListener('submit', async (e) => {
@@ -735,24 +826,27 @@
                 }
 
                 try {
-                    const apiKey = window.CONFIG && window.CONFIG.WEATHER_API_KEY ? window.CONFIG.WEATHER_API_KEY : '1a04bb4bae5147c6b7a212859251111';
-                    const url = `https://api.weatherapi.com/v1/astronomy.json?key=${apiKey}&q=${selectedCoords.lat},${selectedCoords.lng}&dt=${dateVal}`;
-                    const response = await fetch(url);
-                    const data = await response.json();
-
-                    let phaseData = ["Luna Nueva", "🌑", "Periodo de descanso vegetativo y control de raíces."];
-                    let sunrise = "06:00 AM", sunset = "06:00 PM", moonrise = "07:00 PM", moonset = "05:00 AM", illum = "50";
-
-                    if (data && data.astronomy && data.astronomy.astro) {
-                        const astro = data.astronomy.astro;
-                        const englishPhase = astro.moon_phase;
-                        phaseData = MOON_PHASES[englishPhase] || [englishPhase, "🌙", "Fase activa del ciclo astral para monitoreo agrícola."];
-                        sunrise = astro.sunrise || sunrise;
-                        sunset = astro.sunset || sunset;
-                        moonrise = astro.moonrise || moonrise;
-                        moonset = astro.moonset || moonset;
-                        illum = astro.moon_illumination || illum;
+                    let astro = null;
+                    if (navigator.onLine) {
+                        try {
+                            const apiKey = window.CONFIG && window.CONFIG.WEATHER_API_KEY ? window.CONFIG.WEATHER_API_KEY : '1a04bb4bae5147c6b7a212859251111';
+                            const url = `https://api.weatherapi.com/v1/astronomy.json?key=${apiKey}&q=${selectedCoords.lat},${selectedCoords.lng}&dt=${dateVal}`;
+                            const response = await fetch(url);
+                            const data = await response.json();
+                            astro = data?.astronomy?.astro || null;
+                        } catch (netErr) { astro = null; }
                     }
+                    if (!astro) {
+                        astro = computeOfflineMoonAstronomy(dateVal);
+                    }
+
+                    const englishPhase = astro.moon_phase;
+                    const phaseData = MOON_PHASES[englishPhase] || [englishPhase, "🌙", "Fase activa del ciclo astral para monitoreo agrícola."];
+                    const sunrise = astro.sunrise || "05:54 AM";
+                    const sunset = astro.sunset || "06:06 PM";
+                    const moonrise = astro.moonrise || "07:00 PM";
+                    const moonset = astro.moonset || "05:00 AM";
+                    const illum = astro.moon_illumination ?? "50";
 
                     document.getElementById('moon-phase').innerText = phaseData[0];
                     document.getElementById('moon-icon').innerText = phaseData[1];
@@ -816,26 +910,29 @@
                         });
                     }
                 } catch (e) {}
+            } else if (window.offlineMoonMap) {
+                window.offlineMoonMap.setPoint(selectedCoords.lat, selectedCoords.lng);
+                window.offlineMoonMap.flyTo(selectedCoords.lat, selectedCoords.lng, 50000);
             }
 
-            const apiKey = window.CONFIG && window.CONFIG.WEATHER_API_KEY ? window.CONFIG.WEATHER_API_KEY : '1a04bb4bae5147c6b7a212859251111';
-            const url = `https://api.weatherapi.com/v1/astronomy.json?key=${apiKey}&q=${selectedCoords.lat},${selectedCoords.lng}&dt=${effectiveDate}`;
-            let phaseData = ["Luna Nueva", "🌑", "Periodo de descanso vegetativo y control de raíces."];
-            let sunrise = "06:00 AM", sunset = "06:00 PM", moonrise = "07:00 PM", moonset = "05:00 AM", illum = "50";
+            let astro = null;
+            if (navigator.onLine) {
+                try {
+                    const apiKey = window.CONFIG && window.CONFIG.WEATHER_API_KEY ? window.CONFIG.WEATHER_API_KEY : '1a04bb4bae5147c6b7a212859251111';
+                    const url = `https://api.weatherapi.com/v1/astronomy.json?key=${apiKey}&q=${selectedCoords.lat},${selectedCoords.lng}&dt=${effectiveDate}`;
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    astro = data?.astronomy?.astro || null;
+                } catch (e) { astro = null; }
+            }
+            if (!astro) astro = computeOfflineMoonAstronomy(effectiveDate);
 
-            try {
-                const response = await fetch(url);
-                const data = await response.json();
-                if (data && data.astronomy && data.astronomy.astro) {
-                    const astro = data.astronomy.astro;
-                    phaseData = MOON_PHASES[astro.moon_phase] || [astro.moon_phase, "🌙", "Fase activa del ciclo astral para monitoreo agrícola."];
-                    sunrise = astro.sunrise || sunrise;
-                    sunset = astro.sunset || sunset;
-                    moonrise = astro.moonrise || moonrise;
-                    moonset = astro.moonset || moonset;
-                    illum = astro.moon_illumination || illum;
-                }
-            } catch (e) {}
+            const phaseData = MOON_PHASES[astro.moon_phase] || [astro.moon_phase, "🌙", "Fase activa del ciclo astral para monitoreo agrícola."];
+            const sunrise = astro.sunrise || "05:54 AM";
+            const sunset = astro.sunset || "06:06 PM";
+            const moonrise = astro.moonrise || "07:00 PM";
+            const moonset = astro.moonset || "05:00 AM";
+            const illum = astro.moon_illumination ?? "50";
 
             document.getElementById('moon-phase').innerText = phaseData[0];
             document.getElementById('moon-icon').innerText = phaseData[1];

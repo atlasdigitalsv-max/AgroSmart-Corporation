@@ -447,10 +447,10 @@
                         <div class="map-zoom-controls-v2 position-absolute"
                             style="bottom: 20px; right: 20px; z-index: 10;">
                             <button class="btn btn-light rounded-circle shadow mb-2" style="width:40px; height:40px;"
-                                onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5);"><i
+                                onclick="if(window.viewer) window.viewer.camera.zoomIn(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineDashMap) window.offlineDashMap.zoomIn();"><i
                                     class="bi bi-plus-lg"></i></button>
                             <button class="btn btn-light rounded-circle shadow mb-2" style="width:40px; height:40px;"
-                                onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5);"><i
+                                onclick="if(window.viewer) window.viewer.camera.zoomOut(window.viewer.camera.positionCartographic.height * 0.5); else if(window.offlineDashMap) window.offlineDashMap.zoomOut();"><i
                                     class="bi bi-dash-lg"></i></button>
                             <button class="btn btn-primary rounded-circle shadow" id="btn-street-view"
                                 style="width:40px; height:40px;" title="Street View"><i
@@ -556,6 +556,7 @@
     <script src="js/config.js"></script>
     <script src="js/database.js"></script>
     <script src="js/agronomy-engine.js"></script>
+    <script src="js/offline-map.js"></script>
     <script src="js/layout.js"></script>
     <script src="js/map-advanced.js"></script>
 
@@ -648,7 +649,27 @@
                 }
             }
 
-            try {
+            const mountOfflineDashboardMap = () => {
+                if (!window.AgroOfflineMap) return;
+                let savedGps = null;
+                try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                const firstCrop = crops.find(c => c.latitude && c.longitude);
+                const cLat = firstCrop ? parseFloat(firstCrop.latitude) : (savedGps?.lat ?? 13.6929);
+                const cLng = firstCrop ? parseFloat(firstCrop.longitude) : (savedGps?.lng ?? -89.2182);
+
+                window.offlineDashMap = window.AgroOfflineMap.create('#weather-map', {
+                    mode: 'point',
+                    centerLat: cLat,
+                    centerLng: cLng,
+                    initialPxPerDeg: firstCrop ? 600 : 50,
+                    userGps: savedGps,
+                    initialPoints: crops.filter(c => c.latitude && c.longitude).map(c => ({ lat: parseFloat(c.latitude), lng: parseFloat(c.longitude) }))
+                });
+            };
+
+            if (!navigator.onLine || typeof Cesium === 'undefined') {
+                mountOfflineDashboardMap();
+            } else try {
                 Cesium.Ion.defaultAccessToken = null;
                 const allOrgs = await window.DB.getCooperativasByCountry(user ? user.country_id : null) || [];
                 const orgMap = {};
@@ -776,13 +797,28 @@
                     }
                 }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-            } catch (err) { }
+            } catch (err) {
+                mountOfflineDashboardMap();
+            }
         }
 
         window.geolocateMe = function () {
-            if (navigator.geolocation && window.viewer) {
+            if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(pos => {
-                    viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(pos.coords.longitude, pos.coords.latitude, 3000.0) });
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    try { localStorage.setItem('agrosmart_last_gps', JSON.stringify({ lat, lng })); } catch (e) {}
+                    if (window.viewer) {
+                        viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(lng, lat, 3000.0) });
+                    } else if (window.offlineDashMap) {
+                        window.offlineDashMap.setUserLocation(lat, lng, false);
+                    }
+                }, () => {
+                    let savedGps = null;
+                    try { savedGps = JSON.parse(localStorage.getItem('agrosmart_last_gps') || 'null'); } catch (e) {}
+                    if (savedGps && window.offlineDashMap) {
+                        window.offlineDashMap.setUserLocation(savedGps.lat, savedGps.lng, false);
+                    }
                 });
             }
         }

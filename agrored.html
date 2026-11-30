@@ -394,10 +394,15 @@
                 </div>
 
                 <!-- Verified Agricultural & Climate Portals Strip -->
-                <div class="post-card mb-4" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(14, 165, 233, 0.08) 100%); border: 1px solid rgba(16, 185, 129, 0.25);">
+                <div class="post-card mb-4" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.04) 100%); border: 1px solid rgba(16, 185, 129, 0.25);">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <span class="fw-bold small text-success text-uppercase" style="letter-spacing: 0.05em;"><i class="bi bi-patch-check-fill me-1"></i> Portales Oficiales Verificados (Agricultura y Clima)</span>
-                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill">6 Fuentes Directas</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill">Noticias en Vivo</span>
+                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0" id="btn-refresh-news" onclick="refreshLiveAgroNews()">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+                            </button>
+                        </div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <a href="https://news.un.org/es/news/topic/climate-change" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border rounded-pill fw-semibold"><i class="bi bi-globe text-success me-1"></i>ONU Clima ↗</a>
@@ -590,9 +595,9 @@
 
             allUsersCache = await window.DB.getAllUsers();
 
-            // Fetch Real News if needed
+            // Fetch Real Live News immediately upon opening AgroRed
             if (window.DB.fetchAndGenerateGlobalNews) {
-                await window.DB.fetchAndGenerateGlobalNews();
+                await window.DB.fetchAndGenerateGlobalNews(true);
             }
 
             // Set my avatar
@@ -609,12 +614,26 @@
             loadFriends();
             loadDynamicWidgets();
             
-            // Poll for updates
+            // Poll for live news & feed updates automatically
             setInterval(loadFeed, 10000);
             setInterval(loadFriends, 15000);
             setInterval(loadDynamicWidgets, 30000);
-            setInterval(loadGlobalNews, 60000);
+            setInterval(async () => {
+                if (window.DB.fetchAndGenerateGlobalNews) await window.DB.fetchAndGenerateGlobalNews(true);
+                await loadGlobalNews();
+            }, 60000);
         }
+
+        window.refreshLiveAgroNews = async function() {
+            const btn = document.getElementById('btn-refresh-news');
+            if (btn) btn.disabled = true;
+            try {
+                if (window.DB.fetchAndGenerateGlobalNews) await window.DB.fetchAndGenerateGlobalNews(true);
+                await loadGlobalNews();
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
 
         async function loadGlobalNews() {
             if (!window.DB.getGlobalNews) return;
@@ -628,19 +647,24 @@
             let html = '';
             const fallbackImgs = ['img/agro_weather_mockup_1781711248416.png', 'img/agro_dashboard_mockup_1781711235791.png', 'img/drone_agras.jpg', 'img/drone_multispectral.jpg'];
             news.forEach((n, idx) => {
+                const isPinned = Boolean(n.is_pinned || n.title === "Alerta Global: El Super Niño acelera la crisis hídrica");
                 const isCritical = n.severity === 'critical';
-                const borderColor = isCritical ? 'border-danger' : 'border-info';
-                const icon = isCritical ? '<i class="bi bi-exclamation-triangle-fill text-danger me-2 animate__animated animate__flash animate__infinite"></i>' : '<i class="bi bi-globe-americas text-info me-2"></i>';
-                const shadow = isCritical ? 'box-shadow: 0 0 15px rgba(220,53,69,0.22);' : '';
-                const timeAgo = new Date(n.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+                const borderColor = isCritical ? 'border-danger' : 'border-success border-opacity-25';
+                const icon = isCritical ? '<i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>' : '<i class="bi bi-globe-americas text-success me-2"></i>';
+                const shadow = isCritical ? 'box-shadow: 0 8px 24px rgba(220,53,69,0.16);' : '';
+                const dateFormatted = new Date(n.created_at).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
                 const localFallback = fallbackImgs[idx % fallbackImgs.length];
                 const sourceLink = n.source_url ? `<a href="${n.source_url}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success rounded-pill ms-auto px-3 py-1" style="font-size: 0.75rem;">Portal verificado <i class="bi bi-box-arrow-up-right ms-1"></i></a>` : '';
+                const pinnedBadge = isPinned
+                    ? `<span class="badge bg-dark text-white rounded-pill px-2 py-1" style="font-size: 0.7rem;"><i class="bi bi-pin-angle-fill text-warning me-1"></i>FIJADA</span>`
+                    : '';
                 
                 html += `
                     <div class="post-card border-2 ${borderColor} mb-4" style="background: var(--card-bg); ${shadow}">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <span class="badge ${isCritical ? 'bg-danger' : 'bg-info text-dark'} text-uppercase" style="font-size: 0.7rem;">${isCritical ? 'Alerta AgroClimática' : 'Agricultura & Clima'}</span>
-                            <small class="text-muted">${timeAgo} • <strong>${escapeHTML(n.source)}</strong></small>
+                            ${pinnedBadge}
+                            <span class="badge ${isCritical ? 'bg-danger' : 'bg-success bg-opacity-10 text-success'} text-uppercase" style="font-size: 0.7rem;">${isCritical ? 'Alerta Histórica Fundamental' : 'Agricultura & Clima · En Vivo'}</span>
+                            <small class="text-muted">${dateFormatted} • <strong>${escapeHTML(n.source)}</strong></small>
                             ${sourceLink}
                         </div>
                         <h5 class="fw-bold text-main mt-2 mb-2">${icon}${escapeHTML(n.title)}</h5>

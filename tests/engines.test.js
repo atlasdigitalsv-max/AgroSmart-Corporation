@@ -7,6 +7,7 @@ const AgroEngine = require('../js/agronomy-engine.js');
 const AgroDroneMission = require('../js/drone-mission.js');
 const AgroEdgeVision = require('../js/edge-vision.js');
 const AgroTraceability = require('../js/traceability.js');
+const AgroOfflineMap = require('../js/offline-map.js');
 
 test('AgroEngine computes geodesic area for ~1 hectare square polygon', () => {
     // ~100m x 100m square near equator (~0.0009 deg)
@@ -112,6 +113,20 @@ test('AgroEdgeVision spectral classifier detects healthy foliage vs rust, necros
     });
     assert.equal(mildewStats.severity, 'critical');
     assert.ok(mildewStats.diagnosis.includes('Oídio'));
+
+    const holedLeafStats = AgroEdgeVision.classifySpectralStats({
+        healthyPct: 72,
+        chlorosisPct: 5,
+        necrosisPct: 3,
+        mildewPct: 0,
+        holePct: 16,
+        fragmentationPct: 10.5,
+        avgExg: 28,
+        avgNgrdi: 0.14
+    });
+    assert.notEqual(holedLeafStats.severity, 'healthy', 'Perforated leaf with holes must never classify as healthy');
+    assert.ok(holedLeafStats.diagnosis.includes('Perforaciones') || holedLeafStats.diagnosis.includes('Masticadoras'));
+    assert.ok(holedLeafStats.healthStatus.includes('DAÑO') || holedLeafStats.healthStatus.includes('PLAGA'));
 });
 
 test('AgroTraceability computes ROI, SHA-256 passport hash, and deterministic SVG QR', async () => {
@@ -139,4 +154,9 @@ test('AgroTraceability computes ROI, SHA-256 passport hash, and deterministic SV
 test('Security check: config.js has no hardcoded OpenRouter API keys', () => {
     const cfg = fs.readFileSync(path.join(__dirname, '..', 'js', 'config.js'), 'utf8');
     assert.equal(/sk-or-v1-[A-Za-z0-9]+/.test(cfg), false);
+});
+
+test('AgroOfflineMap built-in regional gazetteer finds places offline', () => {
+    const hits = AgroOfflineMap.searchPlaces('San Miguel');
+    assert.ok(hits.length >= 1 && hits[0].name.includes('San Miguel'));
 });

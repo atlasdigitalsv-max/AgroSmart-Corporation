@@ -947,6 +947,11 @@
             const elevBadge = document.getElementById('elevation-badge');
             if (elevBadge) {
                 elevBadge.style.display = 'inline-block';
+                if (!navigator.onLine) {
+                    elevBadge.innerHTML = `<i class="bi bi-rulers"></i> Altitud: Offline`;
+                    elevBadge.className = 'badge bg-secondary opacity-75 me-2';
+                    return;
+                }
                 elevBadge.innerHTML = `<i class="bi bi-rulers"></i> Calculando altitud...`;
                 elevBadge.className = 'badge bg-info text-dark opacity-75 me-2';
                 
@@ -969,6 +974,17 @@
         async function updateClimateFeedback(lat, lon) {
             const feedback = document.getElementById('climate-feedback');
             if (!feedback) return;
+
+            if (!navigator.onLine) {
+                feedback.style.display = 'block';
+                feedback.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-between w-100 text-muted small">
+                        <span>📍 Coordenadas fijadas (${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)})</span>
+                        <span class="badge bg-secondary">Clima offline</span>
+                    </div>
+                `;
+                return;
+            }
             
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&timezone=auto`;
             feedback.style.display = 'block';
